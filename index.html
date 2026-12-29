@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Festliste</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Festliste">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0e1430" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-cherry" viewBox="0 0 100 100"><path d="M27 58C33 38 43 20 64 8M67 56C62 40 60 24 61 8" fill="none" stroke="#3f7d4c" stroke-width="6"/><path d="M58 13C44 2 24 5 15 20c14 5 32 4 43-7z" fill="#3f9a5c"/><circle cx="25" cy="72" r="20" fill="#e5352b"/><circle cx="69" cy="70" r="20" fill="#e5352b"/></symbol></svg>
+<div id="sync" role="alert" hidden></div>
+<div id="app" data-v="home">
+ <nav id="home" aria-label="Feste"><div>
+  <div class="top"><h1>Festliste<svg class="kirsche" aria-hidden="true"><use href="#i-cherry"/></svg></h1></div>
+  <button class="btn pri" id="newEv" style="width:100%">Neues Fest planen</button>
+  <div id="evs"></div>
+  <section id="sich"><h2>Sicherung</h2><p>Alle Daten liegen nur auf diesem Gerät. Mit einer Sicherungsdatei schützt du sie und überträgst sie auf ein anderes Gerät, zum Beispiel per AirDrop.</p>
+   <div class="act"><button class="btn" id="bkOut">Sicherung erstellen</button><label class="btn file" for="bkIn">Sicherung einlesen<input type="file" id="bkIn"></label></div><small id="ver"></small></section>
+ </div></nav>
+ <main id="event">
+  <div id="none" class="pane"><div class="in empty"><h2 id="noneT">Feste werden geladen</h2><p id="noneP"></p></div></div>
+  <header class="cloth" id="hd" hidden><div class="in">
+   <div class="bar"><button id="back">‹ Feste</button><span></span><button id="copy">Liste kopieren</button><button id="editEv">Bearbeiten</button></div>
+   <h1 id="ttl"></h1><p id="when"></p>
+   <div id="plates" aria-hidden="true"></div>
+   <div class="steps" id="steps"></div>
+  </div></header>
+  <div id="tabs" role="tablist" hidden><div class="in">
+   <button role="tab" data-tab="buy" id="tab-buy">Einkaufen</button><button role="tab" data-tab="cost" id="tab-cost">Kosten</button><button role="tab" data-tab="rest" id="tab-rest">Reste</button><button role="tab" data-tab="talk" id="tab-talk">Kommentare</button>
+  </div></div>
+  <section class="pane" id="p-buy" hidden><div class="in">
+   <div class="sum"><b id="cnt"></b><span id="cost"></span></div>
+   <div class="prog"><i id="pg"></i></div>
+   <div class="tools"><input class="fi" id="find" type="search" placeholder="In der Liste suchen" aria-label="In der Liste suchen" autocomplete="off"><button class="txt" id="hide"></button><button class="txt" id="fold"></button></div>
+   <div id="list"></div>
+  </div></section>
+  <section class="pane" id="p-cost" hidden><div class="in">
+   <div class="split"><div><label for="total">Gesamtpreis in €</label><input class="fi" id="total" inputmode="decimal" autocomplete="off" placeholder="0,00"><button class="txt" id="useSum" hidden></button></div>
+   <div class="step"><label for="n-split">Geteilt durch</label><span class="num"><button data-sp="-1" id="m-split" aria-label="Eine Person weniger">−</button><input id="n-split" type="number" inputmode="numeric" min="1" max="999"><button data-sp="1" id="p-split" aria-label="Eine Person mehr">+</button></span></div>
+   <div class="res"><span>Pro Person</span><b id="per"></b><small id="perN"></small></div></div>
+   <h2>Kassenzettel</h2><div id="recs"></div>
+   <div class="act"><label class="btn pri file" for="cam">Kassenzettel fotografieren<input type="file" id="cam" accept="image/*" capture="environment"></label><label class="btn file" for="pic">Aus Fotos wählen<input type="file" id="pic" accept="image/*" multiple></label><button class="btn" id="recNo">Ohne Foto eintragen</button></div>
+  </div></section>
+  <section class="pane" id="p-rest" hidden><div class="in" id="rest"></div></section>
+  <section class="pane" id="p-talk" hidden><div class="in">
+   <form id="cmf"><label for="cm" style="font-weight:600">Kommentar zum Fest</label>
+   <textarea class="fi" id="cm" maxlength="2000" style="margin:6px 0 10px" placeholder="Zum Beispiel: Raclette-Pfannen bei Oma ausleihen"></textarea><button class="btn pri">Kommentar speichern</button></form>
+   <div id="cms" style="margin-top:14px"></div></div></section>
+  <div id="add" hidden><div class="in"><div id="sug"></div><form id="qf"><input class="fi" id="qa" aria-label="Artikel hinzufügen" placeholder="z. B. 3 Baguette oder 1,5 kg Lauch" autocomplete="off" enterkeyhint="done"><button class="btn pri">Hinzufügen</button></form></div></div>
+ </main>
+</div>
+<dialog id="dlg"><form id="df" method="dialog"></form></dialog>
+<dialog id="view" aria-label="Kassenzettel"><button id="vx" aria-label="Schließen">×</button><div><img id="vi" alt="Foto des Kassenzettels"></div></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Rückgängig</button></div>
+<script src="speicher.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

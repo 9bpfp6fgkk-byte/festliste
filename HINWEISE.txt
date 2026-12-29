@@ -1,0 +1,4 @@
+Festliste: Offline-App ohne Bauschritt. Alles liegt im Zweig gh-pages und wird von dort als Webseite veröffentlicht.
+Bei jeder Änderung die Nummer in sw.js und VERSION in app.js erhöhen, sonst zeigen iPad und iPhone die alte Version. Neue Dateien in sw.js in die Liste F eintragen.
+Feste, Listen und Kassenzettel liegen nur auf dem Gerät (IndexedDB "festliste"). Keine echten Listen oder Belege hier ablegen.
+Bilder der Abteilungen: Fluent Emoji von Microsoft, MIT-Lizenz (BILDER-LIZENZ.txt).

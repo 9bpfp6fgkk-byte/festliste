@@ -1,0 +1,338 @@
+'use strict';
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CATS={obst:'Obst & Gemüse',fleisch:'Fleisch & Wurst',kuehl:'Kühlregal',tk:'Tiefkühl',brot:'Brot & Backen',vorrat:'Vorrat & Soßen',snack:'Süßes & Knabbern',drink:'Getränke',haus:'Haushalt & Deko',sonst:'Sonstiges'};
+const KEY={tk:/tiefk|tk |eis\b|eiswürfel|pommes/,drink:/wasser|saft|cola|bier|wein|sekt|prosecco|limo|schorle|fanta|spezi|schnaps|likör|kaffee|tee\b|getränk|williams/,brot:/brot|baguette|semmel|brötchen|toast|breze|mehl|hefe|kuchen/,snack:/chips|schoko|gummi|haribo|nüsse|keks|salzst|popcorn|riegel/,kuehl:/käse|milch|butter|sahne|joghurt|quark|mozzarella|raclette|eier|schmand|lachs/,fleisch:/fleisch|wurst|würst|schinken|salami|bacon|speck|filet|steak|hähnchen|pute|hack/,vorrat:/soße|sauce|senf|ketchup|mayo|nudel|reis|öl|essig|salz|pfeffer|gewürz|mais|linsen|bohnen|dose|zucker|gurken im glas|müsli/,haus:/serviette|teller|becher|besteck|folie|müll|kerze|deko|ballon|papier|spül|grillkohle|rakete|feuerwerk/,obst:/apfel|äpfel|banane|traube|zitrone|orange|beere|melone|ananas|tomate|gurke|paprika|zwiebel|knoblauch|kartoffel|salat|karotte|möhre|lauch|pilz|champignon|zucchini|avocado|kräuter/};
+const PL={Packung:'Packungen',Flasche:'Flaschen',Dose:'Dosen',Beutel:'Beutel',Glas:'Gläser',Schale:'Schalen',Netz:'Netze',Tafel:'Tafeln',Kasten:'Kästen',Bund:'Bund','Stück':'Stück',kg:'kg',g:'g',l:'l',ml:'ml'};
+const ALIAS={x:'Stück',stk:'Stück',pck:'Packung',pkg:'Packung',päckchen:'Packung',liter:'l',gramm:'g',kilo:'kg',kisten:'Kasten',kiste:'Kasten'};for(const u in PL){ALIAS[u.toLowerCase()]=u;ALIAS[PL[u].toLowerCase()]=u}
+const TYPES=['Silvester','Geburtstag','Trainingslager','Weihnachten','Grillfest','Hochzeit','Sonstiges'];
+const nf=n=>(+n).toLocaleString('de-DE',{maximumFractionDigits:2}),eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const num=s=>{s=String(s).replace(/[^\d.,]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)&&n>=0?n:0};
+const unit=(q,u)=>q>1?PL[u]||u:u,am=(q,u)=>nf(q)+' '+unit(q,u);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const day=s=>{const [y,m,d]=String(s||'').split('-').map(Number);return y?new Date(y,m-1,d||1):null};
+const today=()=>{const d=new Date;return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const diff=e=>{const d=day(e.date);return d?Math.round((d-today())/864e5):0};
+const CK='<i><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5l3.6 3.6 7.4-8"/></svg></i>';
+
+/* Mengen: jeder Artikel merkt sich Menge + Portionen, für die sie galt. Kinder zählen halb, Tage multiplizieren. */
+const portions=e=>Math.max(.5,((+e.adults||0)+(+e.kids||0)*.5)*(+e.days||1));
+const loose=u=>/^(kg|g|l|ml)$/.test(u);
+function round(x,u){
+  if(x<=0)return 0;
+  if(!loose(u))return Math.max(1,Math.ceil(x-.25-1e-9)); // bis zu einer Viertelpackung wird nicht aufgerundet
+  const s=/^(g|ml)$/.test(u)?(x<100?10:50):(x<1?.05:.1);
+  return +(Math.ceil(x/s-1e-9)*s).toFixed(2);
+}
+function need(it,e){const r=it.fixed?1:portions(e)/(it.base||1);return Math.abs(r-1)<1e-9&&loose(it.unit)?+(+it.qty).toFixed(3):round(it.qty*r,it.unit)}
+const got=(it,e)=>it.done&&(it.bought||0)>=need(it,e)-1e-6;
+function carry(it,e,useRest){ // Bedarf fürs nächste Fest aus Kauf und Resten
+  let q=it.qty,base=it.base,hint='';
+  if(it.done&&it.bought!=null){
+    q=it.bought;base=portions(e);hint='Zuletzt '+am(q,it.unit)+' gekauft';
+    if(it.short){hint+=', war zu wenig';if(useRest)q+=loose(it.unit)?q*.25:Math.max(1,q*.25)}
+    else if(it.left>0){hint+=', '+am(it.left,it.unit)+' übrig';if(useRest)q=Math.max(0,q-it.left)}
+    else if(it.left===0)hint+=', alles verbraucht';
+  }
+  return {q:+q.toFixed(3),base,hint};
+}
+
+/* Daten: im Speicher (D) und dauerhaft auf dem Gerät (speicher.js) */
+const COL=['events','items','comments','receipts','settings'];let D=null,dead='';
+const bad=e=>{if(e?.name==='QuotaExceededError')toast('Der Speicher auf dem Gerät ist voll. Lösche alte Kassenzettel oder Feste.');else{dead='Speichern hat nicht geklappt. Schließe die App ganz und öffne sie neu.';status()}};
+function apply(p,op,data){const [c,id]=p.split('/'),m=D[c];if(op==='del')m.delete(id);else if(op==='set')m.set(id,data);else if(m.has(id))m.set(id,{...m.get(id),...data})}
+// mehrere Änderungen auf einmal: [[pfad, 'set'|'up'|'del', daten], …]
+function many(ops){for(const o of ops)apply(...o);const w={};for(const [p] of ops){const [c,id]=p.split('/');w[p]=D[c].get(id)??null}render();return speicher.schreiben(w).catch(bad)}
+const put=(p,op,data)=>many([[p,op,data]]);
+function status(){$('sync').hidden=!dead;$('sync').textContent=dead}
+
+/* Ansicht */
+let cur='',tab='buy',hide=false,plates=[0,0],lastEv='',drag=null,zu=new Set;
+try{zu=new Set(JSON.parse(localStorage.getItem('fest-zu')||'[]'))}catch{}
+try{hide=localStorage.getItem('fest-hide')==='1'}catch{}
+const its=id=>[...D.items].filter(([,i])=>i.eid===id).map(([id,i])=>({id,...i})).sort((a,b)=>(a.ord||0)-(b.ord||0));
+const evList=()=>[...D.events].map(([id,e])=>({id,...e}));
+const catOrd=()=>{const o=(D.settings.get('app')?.cats||[]).filter(c=>c in CATS);return[...o,...Object.keys(CATS).filter(c=>!o.includes(c))]};
+const catOf=i=>Object.hasOwn(CATS,i.cat)?i.cat:'sonst';
+const byCat=a=>catOrd().map(c=>[c,a.filter(i=>catOf(i)===c)]).filter(x=>x[1].length);
+const FARBE={obst:'#d6efae',fleisch:'#ffc9c2',kuehl:'#ffe79a',tk:'#c4e6ff',brot:'#f6d9ae',vorrat:'#ffcb99',snack:'#f8c9e6',drink:'#bdeee4',haus:'#d9d2ff',sonst:'#dde3f6'};
+const GR='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h12M3 9h12M3 12.5h12"/></svg>';
+const isZu=c=>zu.has(shown+c)&&!(tab==='buy'&&$('find').value.trim());
+const kat=(c,t,grab)=>`<h2 class="kat" style="--k:${FARBE[c]}"><button class="z" id="z-${c}" data-zu="${c}" aria-expanded="${!isZu(c)}" style="background-image:url(${c}.webp)"><i class="pf"></i><span>${CATS[c]}<small>${t}</small></span></button>${grab?`<button class="g" id="gc-${c}" data-gc="${c}" aria-label="Abteilung ${CATS[c]} verschieben">${GR}</button>`:''}</h2>`;
+function html(el,s){if(el._h===s)return;const f=document.activeElement?.id,inn=f&&el.contains(document.activeElement);el._h=s;el.innerHTML=s;if(inn)$(f)?.focus({preventScroll:true})}
+const rel=n=>n===0?'heute':n===1?'morgen':n>1?'in '+n+' Tagen':n===-1?'gestern':'vorbei';
+const people=e=>(e.adults||0)+(e.kids?' + '+e.kids+(e.kids==1?' Kind':' Kinder'):(e.adults==1?' Person':' Personen'))+(e.days>1?', '+e.days+' Tage':'');
+function open(id,t){location.hash=id?'event-'+id:'feste';if(t)tab=t;route()}
+function route(){const m=location.hash.match(/^#event-([a-z0-9-]+)$/);cur=m?m[1]:'';render()}
+addEventListener('hashchange',route);
+
+function render(){
+  if(!D||drag)return;const ready=true,evs=evList();
+  const up=evs.filter(e=>diff(e)>=0).sort((a,b)=>diff(a)-diff(b)),old=evs.filter(e=>diff(e)<0).sort((a,b)=>diff(b)-diff(a));
+  const wide=innerWidth>=900;let id=cur;if(!D.events.has(id))id=wide?(up[0]||old[0])?.id||'':'';
+  const e=id&&{id,...D.events.get(id)};shown=id;
+  $('app').dataset.v=id?'event':'home';
+  const evRow=(x,n)=>{const d=day(x.date),l=its(x.id),k=l.filter(i=>got(i,x)).length;return `<button class="ev ${n?'next':''} ${x.id===id?'sel':''}" id="ev-${esc(x.id)}" data-ev="${esc(x.id)}"><span class="day"><b>${d?d.getDate():'?'}</b>${d?d.toLocaleDateString('de-DE',{month:'short'}):''}</span><span><strong>${esc(x.name)}</strong><small>${esc(people(x))}, ${n?`${k} von ${l.length} erledigt`:(d?d.getFullYear():'')+', '+l.length+' Artikel'}</small></span></button>`};
+  html($('evs'),(up.length?'<h2>Steht an</h2>'+up.map(x=>evRow(x,1)).join(''):'')+(old.length?'<h2>Vergangene Feste</h2>'+old.map(x=>evRow(x,0)).join(''):'')+(!evs.length?`<div class="empty"><h2>${dead?'Keine Daten':ready?'Noch kein Fest geplant':'Feste werden geladen'}</h2><p>${ready&&!dead?'Lege dein erstes Fest an. Danach dient es als Vorlage für das nächste.':''}</p></div>`:''));
+  $('newEv').disabled=!ready;
+  $('none').hidden=!!e;for(const x of['hd','tabs'])$(x).hidden=!e;
+  for(const t of['buy','cost','rest','talk']){$('p-'+t).hidden=!e||tab!==t;$('tab-'+t).setAttribute('aria-selected',tab===t)}
+  $('add').hidden=!e||tab!=='buy';
+  if(!e){$('noneT').textContent=dead?'Keine Daten':ready?'Wähle ein Fest':'Feste werden geladen';$('noneP').textContent=ready?'Oder plane links ein neues.':'';return}
+  /* Kopf */
+  $('ttl').textContent=e.name;const d=day(e.date);
+  $('when').textContent=(d?d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', '+rel(diff(e)):'Ohne Datum')+(e.note?'\n'+e.note:'');$('when').style.whiteSpace='pre-wrap';
+  const st=[['adults','Erwachsene'],['kids','Kinder'],...(e.days>1?[['days','Tage']]:[])];
+  if($('steps').dataset.k!==id+st.length){$('steps').dataset.k=id+st.length;$('steps').innerHTML=st.map(([k,l])=>`<div class="step"><label for="n-${k}">${l}</label><span class="num"><button data-n="${k}" data-d="-1" id="m-${k}" aria-label="${l}: eins weniger">−</button><input id="n-${k}" data-n="${k}" type="number" inputmode="numeric" min="0" max="999"><button data-n="${k}" data-d="1" id="p-${k}" aria-label="${l}: eins mehr">+</button></span></div>`).join('')}
+  for(const [k] of st){const i=$('n-'+k);if(document.activeElement!==i)i.value=e[k]||0}
+  const a=Math.min(e.adults||0,120),k=Math.min(e.kids||0,60),n=a+k,same=lastEv===id;
+  $('plates').style.setProperty('--s',(n<=12?46:n<=24?36:n<=60?25:17)+'px');
+  html($('plates'),Array.from({length:a},(_,i)=>`<i class="${same&&i>=plates[0]?'new':''}"></i>`).join('')+Array.from({length:k},(_,i)=>`<i class="k ${same&&i>=plates[1]?'new':''}"></i>`).join(''));
+  plates=[a,k];lastEv=id;
+  const L=its(id);
+  if(tab==='buy')drawBuy(e,L);if(tab==='rest')drawRest(e,L);if(tab==='cost')drawCost(e,L);
+  const cs=[...D.comments].filter(([,c])=>c.eid===id).sort((x,y)=>y[1].at-x[1].at);
+  $('tab-talk').textContent='Kommentare'+(cs.length?' ('+cs.length+')':'');
+  if(tab==='talk')html($('cms'),cs.map(([i,c])=>`<div class="cm"><p><small>${new Date(c.at).toLocaleString('de-DE',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</small>${esc(c.text)}</p><button data-cdel="${esc(i)}" aria-label="Kommentar löschen">×</button></div>`).join('')||'<p>Noch keine Kommentare. Kommentare zu einem einzelnen Artikel schreibst du, indem du ihn in der Einkaufsliste antippst.</p>');
+}
+let shown='';
+function drawBuy(e,L){
+  const q=$('find').value.trim().toLowerCase(),k=L.filter(i=>got(i,e)).length,c=L.reduce((s,i)=>s+(i.price||0)*(got(i,e)?i.bought:need(i,e)),0);
+  $('cnt').textContent=L.length&&k===L.length?'Alles eingekauft':`${k} von ${L.length} erledigt`;
+  $('cost').textContent=c?'ca. '+eur(c):'';$('pg').style.width=(L.length?k/L.length*100:0)+'%';
+  $('hide').textContent=hide?'Erledigte zeigen':'Erledigte ausblenden';
+  const all=byCat(L).map(x=>x[0]);$('fold').textContent=all.length&&all.every(c=>zu.has(shown+c))?'Alle aufklappen':'Alle einklappen';$('fold').hidden=!L.length;
+  const V=L.filter(i=>(!hide||!got(i,e))&&(!q||(i.name+' '+(i.note||'')).toLowerCase().includes(q)));
+  html($('list'),byCat(V).map(([c,a])=>{const o=a.filter(i=>!got(i,e)).length;return `<div class="sec ${isZu(c)?'zu':''}" data-c="${c}">${kat(c,o?o+' offen':'fertig',1)}<ul>`+a.map(i=>{
+    const n=need(i,e),g=got(i,e),part=i.done&&!g,id=esc(i.id),m=g?i.bought:part?+(n-i.bought).toFixed(3):n;
+    return `<li class="row ${g?'done':''}"><button class="ck" id="ck-${id}" data-ck="${id}" aria-pressed="${g}" aria-label="${esc(i.name)} abhaken">${CK}</button><button class="bd" id="bd-${id}" data-ed="${id}"><span>${esc(i.name)}</span>${i.size||i.fixed?`<small>${esc([i.size&&(loose(i.unit)?i.size:'je '+i.size),i.fixed&&'feste Menge'].filter(Boolean).join(', '))}</small>`:''}${part?`<small><b>Schon ${esc(am(i.bought,i.unit))} gekauft, es fehlt noch etwas</b></small>`:''}${i.hint&&!g?`<small>${esc(i.hint)}</small>`:''}${i.note?`<small class="nt">${esc(i.note)}</small>`:''}</button><span class="amt"><b>${part?'+':''}${nf(m)}</b>${esc(unit(m,i.unit))}</span><button class="g" id="g-${id}" data-g="${id}" aria-label="${esc(i.name)} verschieben">${GR}</button></li>`}).join('')+'</ul></div>'}).join('')||
+   `<div class="empty"><h2>${q?'Nichts gefunden':L.length?'Alles erledigt':'Die Liste ist leer'}</h2><p>${q?'Kein Artikel auf dieser Liste passt zur Suche.':L.length?'Alle Artikel sind abgehakt.':'Tippe unten den ersten Artikel ein, zum Beispiel „3 Baguette“.'}</p></div>`);
+}
+function drawRest(e,L){
+  const B=L.filter(i=>i.done),r=B.filter(i=>i.left>0).length,s=B.filter(i=>i.short).length;
+  html($('rest'),`<p class="lead">Trag nach der Feier ein, was übrig blieb oder gefehlt hat. Beim nächsten Fest rechnet die App damit.</p><div class="sum"><b>${B.length} gekauft, ${r} mit Rest, ${s} zu wenig</b></div><button class="btn pri" id="nextEv" style="margin-top:12px">Nächstes Fest daraus planen</button>`+
+  (byCat(B).map(([c,a])=>`<div class="sec ${isZu(c)?'zu':''}">${kat(c,a.length+' gekauft')}`+a.map(i=>{const id=esc(i.id),l=i.left;return `<div class="rest"><div>${esc(i.name)}<small>${esc(am(i.bought||0,i.unit))} gekauft</small></div><span class="num"><button id="l-${id}" data-l="${id}" data-d="-1" aria-label="${esc(i.name)}: weniger übrig">−</button><output><b>${l==null?'–':nf(l)}</b>${l==null?'offen':'übrig'}</output><button id="r-${id}" data-l="${id}" data-d="1" aria-label="${esc(i.name)}: mehr übrig">+</button></span><button class="chip" id="s-${id}" data-short="${id}" aria-pressed="${!!i.short}">Zu wenig</button></div>`}).join('')+'</div>').join('')||'<div class="empty"><h2>Noch nichts gekauft</h2><p>Hier erscheinen alle Artikel, die du beim Einkaufen abgehakt hast.</p></div>'));
+}
+
+/* Kosten */
+const recsOf=id=>[...D.receipts].filter(([,r])=>r.eid===id).map(([id,r])=>({id,...r})).sort((a,b)=>(a.at||0)-(b.at||0));
+const urls=new Map;async function url(id){if(!urls.has(id)){const b=await speicher.foto(id).catch(()=>null);if(!b)return'';if(!urls.has(id))urls.set(id,URL.createObjectURL(b))}return urls.get(id)}
+const fill=root=>root.querySelectorAll('img[data-f]:not([src])').forEach(async i=>{const u=await url(i.dataset.f);if(u)i.src=u;else i.alt='Foto fehlt'});
+const sumOf=R=>R.reduce((s,r)=>s+Math.round((r.amount||0)*100),0)/100;
+function drawCost(e,L){
+  const R=recsOf(e.id),sum=sumOf(R),own=e.total!=null,T=own?+e.total:sum,n=e.split||Math.max(1,e.adults||e.kids||1);
+  const t=$('total'),s=$('n-split');if(document.activeElement!==t)t.value=T?T.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}):'';if(document.activeElement!==s)s.value=n;
+  $('useSum').hidden=!(own&&R.length&&Math.abs(sum-T)>.004);$('useSum').textContent='Summe der Zettel nehmen: '+eur(sum);
+  const c=Math.ceil(Math.round(T*100)/n-1e-9);$('per').textContent=eur(c/100);
+  const g=L.reduce((s,i)=>s+(i.price||0)*(got(i,e)?i.bought:need(i,e)),0);
+  $('perN').textContent=!T?'Trag den Gesamtpreis ein oder füge Kassenzettel hinzu.':eur(T)+' geteilt durch '+n+(n==1?' Person':' Personen')+(c*n!==Math.round(T*100)?', auf den Cent aufgerundet':'')+(g?'. Laut Einkaufsliste geschätzt: '+eur(g):'');
+  html($('recs'),R.map(r=>{const id=esc(r.id),f=r.fotos||[];return `<div class="rec"><button class="th" id="th-${id}" ${f.length?`data-v="${esc(f[0])}" aria-label="Foto ansehen"`:`data-re="${id}" aria-label="Kassenzettel bearbeiten"`}>${f.length?`<img data-f="${esc(f[0])}" alt="">`:'kein Foto'}</button><button class="bd" id="re-${id}" data-re="${id}"><span>${esc(r.shop||'Kassenzettel')}</span><small>${esc([day(r.date)?.toLocaleDateString('de-DE'),f.length>1&&f.length+' Fotos'].filter(Boolean).join(', '))}</small></button><b>${r.amount?eur(+r.amount):'–'}</b></div>`}).join('')||'<p style="color:var(--soft);padding:6px 0">Noch kein Kassenzettel. Fotografiere ihn und trag den Betrag ein, die Summe rechnet die App.</p>');
+  fill($('recs'));
+}
+$('total').onchange=()=>{const v=$('total').value.trim();put('events/'+shown,'up',{total:v?num(v):null})};
+$('total').onkeydown=x=>{if(x.key==='Enter')x.target.blur()};
+$('useSum').onclick=()=>put('events/'+shown,'up',{total:null});
+const setSplit=v=>put('events/'+shown,'up',{split:Math.max(1,Math.min(999,Math.round(v)||1))});
+$('n-split').onchange=x=>setSplit(num(x.target.value));
+async function shrink(file){ // verkleinern, damit viele Zettel aufs Gerät passen
+  const u=URL.createObjectURL(file),i=new Image;try{i.src=u;await i.decode();const k=Math.min(1,2200/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));c.width=0;if(!b)throw 0;return b}finally{URL.revokeObjectURL(u)}}
+async function take(files){const out=[];for(const f of files){try{const b=await shrink(f),id='f'+uid();urls.set(id,URL.createObjectURL(b));out.push({id,b})}catch{toast('Ein Foto konnte nicht gelesen werden')}}return out}
+for(const k of['cam','pic'])$(k).onchange=async x=>{const n=await take([...x.target.files]);x.target.value='';if(n.length)recForm('',n)};
+$('recNo').onclick=()=>recForm('');
+function recForm(id,neu=[]){
+  const r=id?D.receipts.get(id):null,e=ev(),t=new Date,pad=n=>String(n).padStart(2,'0');let F=[...(r?.fotos||[])];const B=new Map;const add=l=>l.forEach(o=>{F.push(o.id);B.set(o.id,o.b)});add(neu);
+  sheet('rec',[id],`<h2>Kassenzettel</h2><div class="f"><div class="phs" id="phs"></div>
+  <label class="h">Betrag in €<input id="f-am" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${r?.amount?(+r.amount).toLocaleString('de-DE',{minimumFractionDigits:2,useGrouping:false}):''}"></label>
+  <label class="h">Datum<input id="f-rd" type="date" value="${esc(r?.date||`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`)}"></label>
+  <label>Laden<input id="f-shop" maxlength="60" value="${esc(r?.shop)}" placeholder="Zum Beispiel: Großmarkt"></label></div>
+  <div class="act">${r?'<button class="btn danger" type="button" id="rdel">Löschen</button>':''}<button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Speichern</button></div>`,()=>{
+    const o={eid:e.id,shop:$('f-shop').value.trim(),amount:num($('f-am').value),date:$('f-rd').value,fotos:F,at:r?.at||Date.now()},w=[...B].filter(([k])=>F.includes(k));
+    if(!o.amount&&!F.length){toast('Trag einen Betrag ein oder mach ein Foto');return false}
+    speicher.fotos(w).then(()=>put('receipts/'+(id||uid()),'set',o),bad)});
+  const ph=()=>{$('phs').innerHTML=F.map(f=>`<div><img data-f="${esc(f)}" data-v="${esc(f)}" alt="Foto des Kassenzettels"><button type="button" data-px="${esc(f)}" aria-label="Foto entfernen">×</button></div>`).join('')+'<label class="file" for="more">Foto hinzufügen<input type="file" id="more" accept="image/*" multiple></label>';fill($('phs'));$('more').onchange=async x=>{const n=await take([...x.target.files]);if($('phs')){add(n);ph()}}};ph();
+  $('phs').onclick=x=>{const d=x.target.dataset;if(d.px){F=F.filter(f=>f!==d.px);ph()}else if(d.v)look(d.v)};
+  if(r)$('rdel').onclick=()=>{$('dlg').close();put('receipts/'+id,'del');toast('Kassenzettel gelöscht',()=>put('receipts/'+id,'set',r))};
+}
+async function look(f){const u=await url(f);if(!u)return toast('Das Foto fehlt auf diesem Gerät');$('vi').className='';$('vi').src=u;$('view').showModal()}
+$('vi').onclick=()=>$('vi').classList.toggle('gr');$('vx').onclick=()=>$('view').close();
+
+/* Verschieben: Artikel (auch in andere Abteilungen) und ganze Abteilungen */
+$('list').addEventListener('pointerdown',x=>{
+  const h=x.target.closest('.g');if(!h||drag||x.button)return;x.preventDefault();
+  const cat=h.dataset.gc,el=cat?h.closest('.sec'):h.closest('.row'),y0=x.clientY,t0=el.getBoundingClientRect().top;
+  document.body.classList.add('drags');if(cat){document.body.classList.add('catdrag');scrollBy(0,el.getBoundingClientRect().top-t0)}
+  const E=[...$('list').querySelectorAll(cat?'.sec':'.kat,.row')].filter(n=>n.offsetHeight).map(n=>{const r=n.getBoundingClientRect();return{n,top:r.top+scrollY,h:r.height}});
+  const i0=E.findIndex(o=>o.n===el),me=E[i0],off=y0-(me.top-scrollY),gap=cat?14:0;let j=i0,cy=y0,raf=0;
+  E.forEach(o=>o.n.classList.add(o===me?'up':'mv'));
+  const step=()=>{
+    const v=cy<150?-(150-cy)/9:cy>innerHeight-140?(cy-innerHeight+140)/9:0;if(v)scrollBy(0,v);
+    const top=cy+scrollY-off,c=top+me.h/2;el.style.transform=`translateY(${top-me.top}px)`;
+    let k=i0;for(let i=i0+1;i<E.length;i++)if(c>E[i].top+E[i].h/2)k=i;for(let i=i0-1;i>=(cat?0:1);i--)if(c<E[i].top+E[i].h/2)k=i;
+    if(k!==j){j=k;E.forEach((o,i)=>{if(o!==me)o.n.style.transform=i>i0&&i<=j?`translateY(${-me.h-gap}px)`:i<i0&&i>=j?`translateY(${me.h+gap}px)`:''})}
+    raf=requestAnimationFrame(step)};
+  const move=q=>{if(q.pointerId===x.pointerId){cy=q.clientY;q.preventDefault()}};
+  const end=q=>{if(q.pointerId!==x.pointerId)return;cancelAnimationFrame(raf);removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+    document.body.classList.remove('drags','catdrag');E.forEach(o=>{o.n.classList.remove('up','mv');o.n.style.transform=''});drag=null;
+    if(q.type==='pointerup'&&j!==i0){const o=E.map(z=>z.n);o.splice(i0,1);o.splice(j,0,el);cat?saveCats(o.map(n=>n.dataset.c)):saveItem(h.dataset.g,o,j)}else render();
+    if(cat)$('gc-'+cat)?.scrollIntoView({block:'center'})};
+  drag=true;addEventListener('pointermove',move,{passive:false});addEventListener('pointerup',end);addEventListener('pointercancel',end);step();
+});
+$('list').addEventListener('contextmenu',x=>{if(x.target.closest('.g'))x.preventDefault()});
+function saveCats(vis){const all=catOrd(),q=[...vis];put('settings/app','set',{...D.settings.get('app'),cats:all.map(c=>vis.includes(c)?q.shift():c)})}
+function saveItem(id,o,j){ // o: Überschriften und Zeilen in neuer Reihenfolge
+  let k=j;while(!o[k].classList.contains('kat'))k--;const c=o[k].closest('.sec').dataset.c,row=n=>n?.classList.contains('row')?n.querySelector('.g').dataset.g:null;
+  const L=its(shown).filter(i=>catOf(i)===c&&i.id!==id).map(i=>i.id),pr=row(o[j-1]),nx=row(o[j+1]);
+  L.splice(pr?L.indexOf(pr)+1:nx?L.indexOf(nx):0,0,id);
+  many(L.map((x,n)=>['items/'+x,'up',x===id?{ord:n+1,cat:c}:{ord:n+1}]));
+}
+$('list').addEventListener('keydown',x=>{ // Pfeiltasten am Griff
+  const h=x.target.closest('.g'),d=x.key==='ArrowUp'?-1:x.key==='ArrowDown'?1:0;if(!h||!d)return;x.preventDefault();
+  const el=h.dataset.gc?h.closest('.sec'):h.closest('.row'),o=[...$('list').querySelectorAll(h.dataset.gc?'.sec':'.kat,.row')],i=o.indexOf(el),j=i+d;if(j<(h.dataset.gc?0:1)||j>=o.length)return;
+  o.splice(i,1);o.splice(j,0,el);h.dataset.gc?saveCats(o.map(n=>n.dataset.c)):saveItem(h.dataset.g,o,j)});
+
+/* Produktbild: nur nach Rückfrage, nur der Artikelname geht hinaus */
+function imgAsk(name){
+  $('dlg').close();sheet('img',[],`<h2>Produktbild ansehen</h2><p>Dafür brauchst du Internet. Google Bilder öffnet sich und erhält nur den Suchbegriff:</p><div class="f" style="margin-top:12px"><label>Suchbegriff<input id="f-q" value="${esc(name)}"></label></div>
+  <p id="off" style="margin-top:10px;color:var(--bad)" ${navigator.onLine===false?'':'hidden'}>Gerade besteht keine Internetverbindung.</p>
+  <div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><a class="btn pri file" id="go" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Mit Internet verbinden</a></div>`,()=>{$('go').click();return false});
+  const l=()=>$('go').href='https://www.google.com/search?udm=2&hl=de&q='+encodeURIComponent($('f-q').value.trim()||name);l();$('f-q').oninput=l;
+  $('go').onclick=x=>{if(navigator.onLine===false){x.preventDefault();$('off').hidden=false;return}setTimeout(()=>$('dlg').close(),50)};
+}
+
+/* Sicherung */
+const b64=b=>new Promise((r,j)=>{const f=new FileReader;f.onload=()=>r(f.result);f.onerror=j;f.readAsDataURL(b)});
+$('bkOut').onclick=async()=>{
+  $('bkOut').disabled=true;try{
+    const docs={},fotos={};for(const c of COL)for(const [i,o] of D[c])docs[c+'/'+i]=o;
+    for(const r of D.receipts.values())for(const f of r.fotos||[]){const b=await speicher.foto(f);if(b)fotos[f]=await b64(b)}
+    const d=new Date,name=`Festliste-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,file=new File([JSON.stringify({app:'festliste',v:1,docs,fotos})],name,{type:'application/json'});
+    sheet('bk',[],`<h2>Sicherung ist bereit</h2><p>${D.events.size} Feste, ${D.items.size} Artikel und ${Object.keys(fotos).length} Fotos. Speichere die Datei zum Beispiel in „Dateien“ oder schick sie per AirDrop an dein anderes Gerät.</p><div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Datei sichern</button></div>`,()=>{
+      const dl=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)};
+      if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(e=>{if(e?.name!=='AbortError')dl()});else dl()});
+  }catch(e){toast('Die Sicherung konnte nicht erstellt werden')}$('bkOut').disabled=false};
+$('bkIn').onchange=async x=>{
+  const f=x.target.files[0];x.target.value='';if(!f)return;let j,ids;
+  try{j=JSON.parse(await f.text());if(j.app!=='festliste'||!j.docs)throw 0;ids=Object.keys(j.docs).filter(k=>/^[a-z]+\/[a-z0-9-]+$/.test(k)&&COL.includes(k.split('/')[0])&&j.docs[k]&&typeof j.docs[k]==='object'&&!Array.isArray(j.docs[k]))}catch{return toast('Das ist keine Sicherung der Festliste')}
+  const ev=new Set(ids.filter(k=>k.startsWith('events/')).map(k=>k.slice(7))),same=[...ev].filter(i=>D.events.has(i));
+  sheet('imp',[],`<h2>Sicherung einlesen</h2><p>Die Datei enthält ${ev.size} Feste${ev.size?': '+esc([...ev].map(i=>j.docs['events/'+i].name).join(', ')):''}.</p>${same.length?`<p style="margin-top:10px"><b>Schon auf diesem Gerät: ${esc(same.map(i=>D.events.get(i).name).join(', '))}.</b> Der Stand aus der Datei ersetzt sie.</p>`:''}<div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Einlesen</button></div>`,()=>{(async()=>{
+    try{const ph=[];for(const [k,v] of Object.entries(j.fotos||{}))if(/^f[a-z0-9]+$/.test(k)&&/^data:image\/(jpeg|png|webp);base64,/.test(v)){const t=v.slice(5,v.indexOf(';')),s=atob(v.slice(v.indexOf(',')+1)),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);ph.push([k,new Blob([u],{type:t})])}
+      await speicher.fotos(ph);const ops=[];for(const c of['items','comments','receipts'])for(const [i,o] of D[c])if(ev.has(o.eid)&&!j.docs[c+'/'+i])ops.push([c+'/'+i,'del']);
+      for(const k of ids)ops.push([k,'set',j.docs[k]]);await many(ops);if(!dead)toast('Eingelesen: '+ev.size+' Feste')}catch(e){bad(e)}})()})};
+
+/* Aktionen */
+let undo=null,tt=0;
+function toast(t,fn){$('toast').hidden=false;$('toast').firstElementChild.textContent=t;const b=$('toast').lastElementChild;b.hidden=!fn;undo=fn;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,fn?7000:3500)}
+$('toast').lastElementChild.onclick=()=>{$('toast').hidden=true;undo?.()};
+const ev=()=>({id:shown,...D.events.get(shown)}),strip=({id,...o})=>o;
+document.addEventListener('click',x=>{
+  const b=x.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.ev){const past=diff(D.events.get(d.ev))<0;$('find').value='';open(d.ev,past?'rest':'buy');scrollTo(0,0)}
+  else if(d.tab){tab=d.tab;render()}
+  else if(d.ck){const i=D.items.get(d.ck),e=ev();put('items/'+d.ck,'up',got(i,e)?{done:false,bought:null,left:null,short:false}:{done:true,bought:need(i,e)})}
+  else if(d.ed)itemForm(d.ed);
+  else if(d.zu){const k=shown+d.zu;zu.has(k)?zu.delete(k):zu.add(k);saveZu()}
+  else if(d.v)look(d.v);
+  else if(d.re)recForm(d.re);
+  else if(d.sp)setSplit(num($('n-split').value)+ +d.sp);
+  else if(d.n&&d.d){const e=ev(),v=Math.max(d.n==='days'?1:0,Math.min(999,(+e[d.n]||0)+ +d.d));if(d.n==='adults'&&v+(e.kids||0)<1)return;put('events/'+e.id,'up',{[d.n]:v})}
+  else if(d.l){const i=D.items.get(d.l),s=/^(g|ml)$/.test(i.unit)?50:loose(i.unit)?.1:.5;let v=i.left==null?(d.d>0?s:0):+(i.left+s*d.d).toFixed(2);v=Math.max(0,Math.min(i.bought||0,v));put('items/'+d.l,'up',{left:v,short:v>0?false:!!i.short})}
+  else if(d.short){const i=D.items.get(d.short);put('items/'+d.short,'up',{short:!i.short,left:i.short?i.left??null:0})}
+  else if(d.cdel){const c=D.comments.get(d.cdel);put('comments/'+d.cdel,'del');toast('Kommentar gelöscht',()=>put('comments/'+d.cdel,'set',c))}
+  else if(d.sug)addItem(d.sug);
+  else if(b.id==='nextEv')eventForm('',shown);
+});
+$('back').onclick=()=>open('');
+$('newEv').onclick=()=>eventForm('');
+$('editEv').onclick=()=>eventForm(shown);
+$('hide').onclick=()=>{hide=!hide;try{localStorage.setItem('fest-hide',hide?'1':'0')}catch{}render()};
+$('find').oninput=()=>render();
+function saveZu(){try{localStorage.setItem('fest-zu',JSON.stringify([...zu]))}catch{}render()}
+$('fold').onclick=()=>{const c=byCat(its(shown)).map(x=>shown+x[0]),all=c.every(k=>zu.has(k));c.forEach(k=>all?zu.delete(k):zu.add(k));saveZu()};
+$('steps').addEventListener('change',x=>{const k=x.target.dataset.n,e=ev();let v=Math.min(999,Math.round(num(x.target.value)));if(k==='days'||(k==='adults'&&!e.kids))v=Math.max(1,v);x.target.value=v;put('events/'+e.id,'up',{[k]:v})});
+$('copy').onclick=async()=>{const e=ev(),L=its(e.id).filter(i=>!got(i,e));
+  const t=e.name+' ('+people(e)+')\n'+byCat(L).map(([c,a])=>'\n'+CATS[c]+'\n'+a.map(i=>'- '+am(i.done?+(need(i,e)-i.bought).toFixed(3):need(i,e),i.unit)+' '+i.name+(i.size?' ('+i.size+')':'')+(i.note?' – '+i.note:'')).join('\n')).join('\n');
+  try{await navigator.clipboard.writeText(t);toast(L.length+' offene Artikel kopiert')}catch{toast('Kopieren wurde vom Browser blockiert')}};
+$('cmf').onsubmit=x=>{x.preventDefault();const t=$('cm').value.trim();if(!t)return;$('cm').value='';put('comments/'+uid(),'set',{eid:shown,text:t,at:Date.now()})};
+
+function parse(s){s=s.trim();let m=s.match(/^(\d+(?:[.,]\d+)?)\s*([a-zäöüß×]+)?\.?\s+(.+)$/i)||s.match(/^(\d+(?:[.,]\d+)?)()\s*(.+)$/);
+  if(!m||!num(m[1]))return{name:s,qty:null,unit:''};const u=ALIAS[(m[2]||'').toLowerCase().replace('×','x')];
+  return{qty:num(m[1]),unit:u||'',name:(u||!m[2]?'':m[2]+' ')+m[3]}}
+const known=n=>[...D.items.values()].filter(i=>i.name.toLowerCase()===n.toLowerCase()).pop();
+const guess=n=>{n=n.toLowerCase();for(const c in KEY)if(KEY[c].test(n))return c;return'sonst'};
+function addItem(s){
+  const p=parse(s);if(!p.name)return;const e=ev(),k=known(p.name),dup=its(e.id).find(i=>i.name.toLowerCase()===p.name.toLowerCase());
+  $('qa').value='';sug();if(dup){toast('Steht schon auf der Liste');itemForm(dup.id);return}
+  const id=uid(),same=k&&(!p.unit||p.unit===k.unit),use=p.qty==null&&k;
+  put('items/'+id,'set',{eid:e.id,name:k?.name||p.name,cat:k?.cat||guess(p.name),qty:use?k.qty:p.qty??1,base:use?k.base:portions(e),unit:p.unit||k?.unit||'Stück',size:same?k.size||'':'',price:same?k.price||0:0,fixed:!!k?.fixed,note:'',done:false,ord:Date.now()});
+  toast('Hinzugefügt: '+(k?.name||p.name),()=>put('items/'+id,'del'));
+}
+$('qf').onsubmit=x=>{x.preventDefault();addItem($('qa').value)};
+function sug(){const p=parse($('qa').value),q=p.name.toLowerCase();let o=[];if(q.length>1){const have=new Set(its(shown).map(i=>i.name.toLowerCase()));o=[...new Set([...D.items.values()].map(i=>i.name))].filter(n=>n.toLowerCase().includes(q)&&!have.has(n.toLowerCase())).slice(0,6)}
+  $('sug').innerHTML=o.map(n=>`<button type="button" data-sug="${esc((p.qty!=null?nf(p.qty)+' '+(p.unit||'')+' ':'').replace('  ',' ')+n)}">${esc(n)}</button>`).join('')}
+$('qa').oninput=sug;
+
+/* Formulare */
+let form=null;const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('');
+const sheet=(kind,args,h,go)=>{form={kind,args,go};$('df').innerHTML=h;$('dlg').showModal();$('dlg').scrollTop=0};
+$('df').onsubmit=x=>{x.preventDefault();if(form.go()!==false)$('dlg').close()};
+$('dlg').onclose=()=>form=null;
+$('dlg').onclick=x=>{if(x.target===$('dlg')||x.target.id==='fx')$('dlg').close()};
+function itemForm(id){
+  const i=D.items.get(id),e=ev();if(!i)return;const n=need(i,e),pr=i.price?nf(i.price):'';
+  sheet('item',[id],`<h2>Artikel bearbeiten</h2><div class="f">
+  <label>Artikel<input id="f-name" required maxlength="120" value="${esc(i.name)}"></label>
+  <button class="btn" type="button" id="fimg" style="grid-column:span 6">Produktbild im Internet ansehen</button>
+  <label class="t">Menge<input id="f-qty" inputmode="decimal" value="${nf(n)}"></label>
+  <label class="t">Einheit<select id="f-unit">${opt({...Object.fromEntries(Object.keys(PL).map(u=>[u,u])),...(PL[i.unit]?{}:{[i.unit]:i.unit})},i.unit)}</select></label>
+  <label class="t">Größe<input id="f-size" maxlength="40" value="${esc(i.size)}" placeholder="500 g"></label>
+  <label>Kommentar<textarea id="f-note" maxlength="1000" placeholder="Zum Beispiel: nur die milde Sorte">${esc(i.note)}</textarea></label>
+  <label class="h">Abteilung<select id="f-cat">${opt(CATS,i.cat)}</select></label>
+  <label class="h">Preis je Einheit in €<input id="f-price" inputmode="decimal" value="${pr}"></label>
+  <label class="c"><input type="checkbox" id="f-scale" ${i.fixed?'':'checked'}><span>Menge an Personenzahl anpassen<small>Die Menge oben gilt für ${esc(people(e))}.</small></span></label></div>
+  <div class="act"><button class="btn danger" type="button" id="fdel">Löschen</button><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Speichern</button></div>`,()=>{
+    const q=num($('f-qty').value),name=$('f-name').value.trim();if(!name)return false;if(!q){$('f-qty').focus();toast('Gib eine Menge über 0 ein');return false}
+    const u=$('f-unit').value,fixed=!$('f-scale').checked,o={name,unit:u,size:$('f-size').value.trim(),note:$('f-note').value.trim(),cat:$('f-cat').value,fixed};
+    if($('f-price').value!==pr)o.price=num($('f-price').value);
+    if($('f-qty').value!==nf(n)||u!==i.unit||fixed!==!!i.fixed){o.qty=q;o.base=portions(e);if(i.done)o.bought=q}
+    put('items/'+id,'up',o)});
+  $('fimg').onclick=()=>imgAsk($('f-name').value.trim()||i.name);
+  $('fdel').onclick=()=>{const c=D.items.get(id);$('dlg').close();put('items/'+id,'del');toast('Gelöscht: '+i.name,()=>put('items/'+id,'set',c))};
+}
+function eventForm(id,from){
+  const e=id?D.events.get(id):null,src=from&&D.events.get(from),pad=n=>String(n).padStart(2,'0'),t=new Date,evs=evList().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const y=o=>o.name+(day(o.date)&&!String(o.name).includes(day(o.date).getFullYear())?' '+day(o.date).getFullYear():'');
+  const v=e||{name:'',type:src?.type||'Geburtstag',adults:src?.adults??10,kids:src?.kids||0,days:src?.days||1,date:`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`,note:''};
+  sheet('event',[id,from],`<h2>${e?'Fest bearbeiten':'Neues Fest planen'}</h2><div class="f">
+  <label class="h">Anlass<select id="f-type">${opt(Object.fromEntries([...new Set([...TYPES,v.type])].map(x=>[x,x])),v.type)}</select></label>
+  <label class="h">Datum<input id="f-date" type="date" required value="${esc(v.date)}"></label>
+  <label>Name<input id="f-ename" maxlength="80" value="${esc(v.name)}" placeholder="Leer lassen für Anlass und Jahr"></label>
+  <label class="t">Erwachsene<input id="f-ad" type="number" inputmode="numeric" min="0" max="999" value="${+v.adults||0}"></label>
+  <label class="t">Kinder<input id="f-ki" type="number" inputmode="numeric" min="0" max="999" value="${+v.kids||0}"></label>
+  <label class="t">Tage<input id="f-da" type="number" inputmode="numeric" min="1" max="60" value="${+v.days||1}"></label>
+  <p style="grid-column:span 6;color:var(--soft);font-size:14px">Ein Kind zählt wie ein halber Erwachsener. Mehrere Tage vervielfachen die Mengen.</p>
+  ${e?`<label>Notiz<textarea id="f-en" maxlength="500">${esc(v.note)}</textarea></label>`:`<label>Einkaufsliste übernehmen von<select id="f-src"><option value="">Leere Liste</option>${evs.map(x=>`<option value="${esc(x.id)}" ${x.id===from?'selected':''}>${esc(y(x))}</option>`).join('')}</select></label>
+  <label class="c"><input type="checkbox" id="f-rest" checked><span>Reste berücksichtigen<small>Weniger von dem, was übrig blieb, mehr von dem, was fehlte.</small></span></label>`}</div>
+  <div class="act">${e?'<button class="btn danger" type="button" id="edel">Fest löschen</button>':''}<button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">${e?'Speichern':'Fest anlegen'}</button></div>`,()=>{
+    const date=$('f-date').value,type=$('f-type').value,kids=Math.round(num($('f-ki').value)),o={type,date,name:$('f-ename').value.trim()||type+' '+date.slice(0,4),kids,adults:Math.max(kids?0:1,Math.round(num($('f-ad').value))),days:Math.max(1,Math.round(num($('f-da').value)))};
+    if(e){o.note=$('f-en').value.trim();put('events/'+id,'up',o);return}
+    const nid=uid(),s=$('f-src').value,rest=$('f-rest').checked;const ops=[['events/'+nid,'set',{...o,note:'',at:Date.now()}]];let skip=[];
+    if(s){const se={id:s,...D.events.get(s)};for(const i of its(s)){const c=carry(i,se,rest);if(c.q<=0){skip.push(i.name);continue}
+      ops.push(['items/'+uid(),'set',{eid:nid,name:i.name,cat:i.cat,qty:c.q,base:c.base,unit:i.unit,size:i.size||'',price:i.price||0,fixed:!!i.fixed,note:i.note||'',hint:c.hint,done:false,ord:i.ord||0}])}}
+    many(ops);
+    open(nid,'buy');scrollTo(0,0);
+    if(skip.length)toast('Weggelassen, weil alles übrig blieb: '+skip.slice(0,3).join(', ')+(skip.length>3?' und '+(skip.length-3)+' weitere':''))});
+  if(e)$('edel').onclick=x=>{const b=x.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Mit ganzer Liste löschen?';return}
+    $('dlg').close();const ops=[['events/'+id,'del']];for(const c of['items','comments','receipts'])for(const [i,o] of D[c])if(o.eid===id)ops.push([c+'/'+i,'del']);open('');many(ops);toast('Fest gelöscht')};
+}
+
+/* Start */
+const VERSION=1;$('ver').textContent='Version '+VERSION;
+(async()=>{
+  D=Object.fromEntries(COL.map(c=>[c,new Map]));
+  try{const o=await speicher.lesen();for(const k in o){const [c,i]=k.split('/');D[c]?.set(i,o[k])}}
+  catch{dead='Der Speicher auf dem Gerät ist nicht erreichbar. Schließe die App ganz und öffne sie neu. Im privaten Modus kann sie nichts sichern.';status()}
+  route();if(!dead){speicher.aufraeumen(new Set([...D.receipts.values()].flatMap(r=>r.fotos||[]))).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
+})();
+addEventListener('resize',()=>render());
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
