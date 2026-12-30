@@ -56,9 +56,14 @@ const catOrd=()=>{const o=(D.settings.get('app')?.cats||[]).filter(c=>c in CATS)
 const catOf=i=>Object.hasOwn(CATS,i.cat)?i.cat:'sonst';
 const byCat=a=>catOrd().map(c=>[c,a.filter(i=>catOf(i)===c)]).filter(x=>x[1].length);
 const FARBE={obst:'#d6efae',fleisch:'#ffc9c2',kuehl:'#ffe79a',tk:'#c4e6ff',brot:'#f6d9ae',vorrat:'#ffcb99',snack:'#f8c9e6',drink:'#bdeee4',haus:'#d9d2ff',sonst:'#dde3f6'};
+const FEST=Object.keys(CATS),BILD=Object.fromEntries(FEST.map(c=>[c,c]));
+const AB='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5l5 5 5-5"/></svg>',AUF='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5l5-5 5 5"/></svg>',PLUS='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg>';
+// eigene Abteilungen (settings/app.eigene) zu den festen dazunehmen
+const eigene=()=>(D.settings.get('app')?.eigene||[]).filter(k=>/^x[a-z0-9]+$/.test(k?.id)&&k.name);
+function syncCats(){const E=eigene();for(const c in CATS)if(c[0]==='x'&&!E.some(k=>k.id===c))delete CATS[c];for(const k of E){const b=FEST.includes(k.bild)?k.bild:'sonst';CATS[k.id]=String(k.name);FARBE[k.id]=FARBE[b];BILD[k.id]=b}}
 const GR='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h12M3 9h12M3 12.5h12"/></svg>';
 const isZu=c=>zu.has(shown+c)&&!(tab==='buy'&&$('find').value.trim());
-const kat=(c,t,grab)=>`<h2 class="kat" style="--k:${FARBE[c]}"><button class="z" id="z-${c}" data-zu="${c}" aria-expanded="${!isZu(c)}" style="background-image:url(${c}.webp)"><i class="pf"></i><span>${CATS[c]}<small>${t}</small></span></button>${grab?`<button class="g" id="gc-${c}" data-gc="${c}" aria-label="Abteilung ${CATS[c]} verschieben">${GR}</button>`:''}</h2>`;
+const kat=(c,t,grab)=>`<h2 class="kat" style="--k:${FARBE[c]}"><button class="z" id="z-${c}" data-zu="${c}" aria-expanded="${!isZu(c)}"><i class="pf"></i><span>${esc(CATS[c])}<small>${t}</small></span><i class="b" style="background-image:url(${BILD[c]}.webp)"></i></button>${grab?`<button class="pl" id="pl-${c}" data-pl="${c}" aria-label="Artikel bei ${esc(CATS[c])} hinzufügen">${PLUS}</button><button class="g" id="gc-${c}" data-gc="${c}" aria-label="Abteilung ${esc(CATS[c])} verschieben">${GR}</button>`:''}</h2>`;
 function html(el,s){if(el._h===s)return;const f=document.activeElement?.id,inn=f&&el.contains(document.activeElement);el._h=s;el.innerHTML=s;if(inn)$(f)?.focus({preventScroll:true})}
 const rel=n=>n===0?'heute':n===1?'morgen':n>1?'in '+n+' Tagen':n===-1?'gestern':'vorbei';
 const people=e=>(e.adults||0)+(e.kids?' + '+e.kids+(e.kids==1?' Kind':' Kinder'):(e.adults==1?' Person':' Personen'))+(e.days>1?', '+e.days+' Tage':'');
@@ -66,15 +71,18 @@ function open(id,t){location.hash=id?'event-'+id:'feste';if(t)tab=t;route()}
 function route(){const m=location.hash.match(/^#event-([a-z0-9-]+)$/);cur=m?m[1]:'';render()}
 addEventListener('hashchange',route);
 
+// von Hand sortierte Feste behalten ihren Platz, neue ordnen sich nach Datum ein
+function reih(L,r){const a=L.filter(e=>e.ord!=null).sort((x,y)=>x.ord-y.ord);for(const e of L.filter(e=>e.ord==null)){const i=a.findIndex(x=>(diff(x)-diff(e))*r>0);a.splice(i<0?a.length:i,0,e)}return a}
+let edit=false;
 function render(){
-  if(!D||drag)return;const ready=true,evs=evList();
-  const up=evs.filter(e=>diff(e)>=0).sort((a,b)=>diff(a)-diff(b)),old=evs.filter(e=>diff(e)<0).sort((a,b)=>diff(b)-diff(a));
+  if(!D||drag)return;syncCats();const ready=true,evs=evList();
+  const up=reih(evs.filter(e=>diff(e)>=0).sort((a,b)=>diff(a)-diff(b)),1),old=reih(evs.filter(e=>diff(e)<0).sort((a,b)=>diff(b)-diff(a)),-1);
   const wide=innerWidth>=900;let id=cur;if(!D.events.has(id))id=wide?(up[0]||old[0])?.id||'':'';
   const e=id&&{id,...D.events.get(id)};shown=id;
   $('app').dataset.v=id?'event':'home';
-  const evRow=(x,n)=>{const d=day(x.date),l=its(x.id),k=l.filter(i=>got(i,x)).length;return `<button class="ev ${n?'next':''} ${x.id===id?'sel':''}" id="ev-${esc(x.id)}" data-ev="${esc(x.id)}"><span class="day"><b>${d?d.getDate():'?'}</b>${d?d.toLocaleDateString('de-DE',{month:'short'}):''}</span><span><strong>${esc(x.name)}</strong><small>${esc(people(x))}, ${n?`${k} von ${l.length} erledigt`:(d?d.getFullYear():'')+', '+l.length+' Artikel'}</small></span></button>`};
-  html($('evs'),(up.length?'<h2>Steht an</h2>'+up.map(x=>evRow(x,1)).join(''):'')+(old.length?'<h2>Vergangene Feste</h2>'+old.map(x=>evRow(x,0)).join(''):'')+(!evs.length?`<div class="empty"><h2>${dead?'Keine Daten':ready?'Noch kein Fest geplant':'Feste werden geladen'}</h2><p>${ready&&!dead?'Lege dein erstes Fest an. Danach dient es als Vorlage für das nächste.':''}</p></div>`:''));
-  $('newEv').disabled=!ready;
+  const evRow=(x,n)=>{const d=day(x.date),l=its(x.id),k=l.filter(i=>got(i,x)).length;return `<div class="evw sw" data-gr="${n}" data-id="${esc(x.id)}"><div class="sl"><button class="ev ${n?'next':''} ${x.id===id?'sel':''}" id="ev-${esc(x.id)}" data-ev="${esc(x.id)}"><span class="day"><b>${d?d.getDate():'?'}</b>${d?d.toLocaleDateString('de-DE',{month:'short'}):''}</span><span><strong>${esc(x.name)}</strong><small>${esc(people(x))}, ${n?`${k} von ${l.length} erledigt`:(d?d.getFullYear():'')+', '+l.length+' Artikel'}</small></span></button><button class="g" id="ge-${esc(x.id)}" data-ge="${esc(x.id)}" aria-label="${esc(x.name)} verschieben">${GR}</button></div><div class="ac"><button data-ee="${esc(x.id)}">Ändern</button><button data-ec="${esc(x.id)}">Kopieren</button><button class="weg" data-ex="${esc(x.id)}">Löschen</button></div></div>`};
+  html($('evs'),(up.length?'<h2>Steht an</h2>'+up.map(x=>evRow(x,1)).join(''):'')+(old.length?'<h2>Vergangene Feste</h2>'+old.map(x=>evRow(x,0)).join(''):'')+(evs.some(e=>e.ord!=null)?'<button class="txt" id="nachDat">Wieder nach Datum ordnen</button>':'')+(!evs.length?`<div class="empty"><h2>${dead?'Keine Daten':ready?'Noch kein Fest geplant':'Feste werden geladen'}</h2><p>${ready&&!dead?'Lege dein erstes Fest an. Danach dient es als Vorlage für das nächste.':''}</p></div>`:''));
+  $('newEv').disabled=!ready;$('edEv').hidden=!evs.length;$('edEv').setAttribute('aria-pressed',edit);$('edEv').textContent=edit?'Fertig':'Bearbeiten';$('evs').classList.toggle('edit',edit);
   $('none').hidden=!!e;for(const x of['hd','tabs'])$(x).hidden=!e;
   for(const t of['buy','cost','rest','talk']){$('p-'+t).hidden=!e||tab!==t;$('tab-'+t).setAttribute('aria-selected',tab===t)}
   $('add').hidden=!e||tab!=='buy';
@@ -95,7 +103,8 @@ function render(){
   $('tab-talk').textContent='Kommentare'+(cs.length?' ('+cs.length+')':'');
   if(tab==='talk')html($('cms'),cs.map(([i,c])=>`<div class="cm"><p><small>${new Date(c.at).toLocaleString('de-DE',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</small>${esc(c.text)}</p><button data-cdel="${esc(i)}" aria-label="Kommentar löschen">×</button></div>`).join('')||'<p>Noch keine Kommentare. Kommentare zu einem einzelnen Artikel schreibst du, indem du ihn in der Einkaufsliste antippst.</p>');
 }
-let shown='';
+let shown='',wischt=false;try{wischt=localStorage.getItem('fest-wisch')==='1'}catch{}
+function schritt(n,u,d){const s=/^(g|ml)$/.test(u)?(n+(d<0?-1:0)<100?10:50):loose(u)?(n+(d<0?-.001:0)<1?.05:.1):1,v=+((d>0?Math.floor(n/s+1e-6)+1:Math.ceil(n/s-1e-6)-1)*s).toFixed(3);return v>0?v:n}
 function drawBuy(e,L){
   const q=$('find').value.trim().toLowerCase(),k=L.filter(i=>got(i,e)).length,c=L.reduce((s,i)=>s+(i.price||0)*(got(i,e)?i.bought:need(i,e)),0);
   $('cnt').textContent=L.length&&k===L.length?'Alles eingekauft':`${k} von ${L.length} erledigt`;
@@ -103,10 +112,11 @@ function drawBuy(e,L){
   $('hide').textContent=hide?'Erledigte zeigen':'Erledigte ausblenden';
   const all=byCat(L).map(x=>x[0]);$('fold').textContent=all.length&&all.every(c=>zu.has(shown+c))?'Alle aufklappen':'Alle einklappen';$('fold').hidden=!L.length;
   const V=L.filter(i=>(!hide||!got(i,e))&&(!q||(i.name+' '+(i.note||'')).toLowerCase().includes(q)));
-  html($('list'),byCat(V).map(([c,a])=>{const o=a.filter(i=>!got(i,e)).length;return `<div class="sec ${isZu(c)?'zu':''}" data-c="${c}">${kat(c,o?o+' offen':'fertig',1)}<ul>`+a.map(i=>{
+  const leer=q?[]:(e.cats||[]).filter(c=>c in CATS&&!L.some(i=>catOf(i)===c)),VC=catOrd().map(c=>[c,V.filter(i=>catOf(i)===c)]).filter(([c,a])=>a.length||leer.includes(c));
+  html($('list'),(L.length&&!wischt?'<p class="tip">Tipp: Wisch einen Artikel nach links, um ihn zu löschen.</p>':'')+(VC.map(([c,a])=>{if(!a.length)return `<div class="sec ${isZu(c)?'zu':''}" data-c="${c}">${kat(c,'noch leer',1)}<ul></ul><p class="leer">Mit + Artikel hinzufügen<button class="txt" data-kweg="${c}">Entfernen</button></p></div>`;const o=a.filter(i=>!got(i,e)).length;return `<div class="sec ${isZu(c)?'zu':''}" data-c="${c}">${kat(c,o?o+' offen':'fertig',1)}<ul>`+a.map(i=>{
     const n=need(i,e),g=got(i,e),part=i.done&&!g,id=esc(i.id),m=g?i.bought:part?+(n-i.bought).toFixed(3):n;
-    return `<li class="row ${g?'done':''}"><button class="ck" id="ck-${id}" data-ck="${id}" aria-pressed="${g}" aria-label="${esc(i.name)} abhaken">${CK}</button><button class="bd" id="bd-${id}" data-ed="${id}"><span>${esc(i.name)}</span>${i.size||i.fixed?`<small>${esc([i.size&&(loose(i.unit)?i.size:'je '+i.size),i.fixed&&'feste Menge'].filter(Boolean).join(', '))}</small>`:''}${part?`<small><b>Schon ${esc(am(i.bought,i.unit))} gekauft, es fehlt noch etwas</b></small>`:''}${i.hint&&!g?`<small>${esc(i.hint)}</small>`:''}${i.note?`<small class="nt">${esc(i.note)}</small>`:''}</button><span class="amt"><b>${part?'+':''}${nf(m)}</b>${esc(unit(m,i.unit))}</span><button class="g" id="g-${id}" data-g="${id}" aria-label="${esc(i.name)} verschieben">${GR}</button></li>`}).join('')+'</ul></div>'}).join('')||
-   `<div class="empty"><h2>${q?'Nichts gefunden':L.length?'Alles erledigt':'Die Liste ist leer'}</h2><p>${q?'Kein Artikel auf dieser Liste passt zur Suche.':L.length?'Alle Artikel sind abgehakt.':'Tippe unten den ersten Artikel ein, zum Beispiel „3 Baguette“. Oder fülle die Liste aus einem Kassenzettel.'}</p></div>`);
+    return `<li class="row sw ${g?'done':''}" data-ganz="${id}"><div class="sl"><button class="ck" id="ck-${id}" data-ck="${id}" aria-pressed="${g}" aria-label="${esc(i.name)} abhaken">${CK}</button><button class="bd" id="bd-${id}" data-ed="${id}"><span>${esc(i.name)}</span>${i.size||i.fixed?`<small>${esc([i.size&&(loose(i.unit)?i.size:'je '+i.size),i.fixed&&'feste Menge'].filter(Boolean).join(', '))}</small>`:''}${part?`<small><b>Schon ${esc(am(i.bought,i.unit))} gekauft, es fehlt noch etwas</b></small>`:''}${i.hint&&!g?`<small>${esc(i.hint)}</small>`:''}${i.note?`<small class="nt">${esc(i.note)}</small>`:''}</button><span class="amt">${g?'':`<button class="qs" id="qm-${id}" data-qs="${id}" data-d="-1" aria-label="${esc(i.name)}: weniger" ${schritt(n,i.unit,-1)===n?'disabled':''}>${AB}</button>`}<span><b>${part?'+':''}${nf(m)}</b>${esc(unit(m,i.unit))}</span>${g?'':`<button class="qs" id="qp-${id}" data-qs="${id}" data-d="1" aria-label="${esc(i.name)}: mehr">${AUF}</button>`}</span><button class="g" id="g-${id}" data-g="${id}" aria-label="${esc(i.name)} verschieben">${GR}</button></div><div class="ac"><button class="weg" data-del="${id}">Löschen</button></div></li>`}).join('')+'</ul></div>'}).join('')||
+   `<div class="empty"><h2>${q?'Nichts gefunden':L.length?'Alles erledigt':'Die Liste ist leer'}</h2><p>${q?'Kein Artikel auf dieser Liste passt zur Suche.':L.length?'Alle Artikel sind abgehakt.':'Tippe unten den ersten Artikel ein, zum Beispiel „3 Baguette“. Oder wähle Abteilungen und füge dort mit + Artikel hinzu.'}</p></div>`)+(q?'':'<button class="btn" id="addKat" style="width:100%;margin-top:16px">Abteilung hinzufügen</button>'));
 }
 function drawRest(e,L){
   const B=L.filter(i=>i.done),r=B.filter(i=>i.left>0).length,s=B.filter(i=>i.short).length;
@@ -159,27 +169,28 @@ async function look(f){const u=await url(f);if(!u)return toast('Das Foto fehlt a
 $('vi').onclick=()=>$('vi').classList.toggle('gr');$('vx').onclick=()=>$('view').close();
 
 /* Verschieben: Artikel (auch in andere Abteilungen) und ganze Abteilungen */
-$('list').addEventListener('pointerdown',x=>{
+for(const wo of['list','evs'])$(wo).addEventListener('pointerdown',x=>{
   const h=x.target.closest('.g');if(!h||drag||x.button)return;x.preventDefault();
-  const cat=h.dataset.gc,el=cat?h.closest('.sec'):h.closest('.row'),y0=x.clientY,t0=el.getBoundingClientRect().top;
+  const fe=h.dataset.ge,cat=h.dataset.gc,el=h.closest(griff(h)),y0=x.clientY,t0=el.getBoundingClientRect().top;
   document.body.classList.add('drags');if(cat){document.body.classList.add('catdrag');scrollBy(0,el.getBoundingClientRect().top-t0)}
-  const E=[...$('list').querySelectorAll(cat?'.sec':'.kat,.row')].filter(n=>n.offsetHeight).map(n=>{const r=n.getBoundingClientRect();return{n,top:r.top+scrollY,h:r.height}});
+  const E=[...$(wo).querySelectorAll(fe?`.evw[data-gr="${el.dataset.gr}"]`:cat?'.sec':'.kat,.row')].filter(n=>n.offsetHeight).map(n=>{const r=n.getBoundingClientRect();return{n,top:r.top+scrollY,h:r.height}});
   const i0=E.findIndex(o=>o.n===el),me=E[i0],off=y0-(me.top-scrollY),gap=cat?14:0;let j=i0,cy=y0,raf=0;
   E.forEach(o=>o.n.classList.add(o===me?'up':'mv'));
   const step=()=>{
-    const v=cy<150?-(150-cy)/9:cy>innerHeight-140?(cy-innerHeight+140)/9:0;if(v)scrollBy(0,v);
+    const v=fe&&innerWidth>=900?0:cy<150?-(150-cy)/9:cy>innerHeight-140?(cy-innerHeight+140)/9:0;if(v)scrollBy(0,v);
     const top=cy+scrollY-off,c=top+me.h/2;el.style.transform=`translateY(${top-me.top}px)`;
-    let k=i0;for(let i=i0+1;i<E.length;i++)if(c>E[i].top+E[i].h/2)k=i;for(let i=i0-1;i>=(cat?0:1);i--)if(c<E[i].top+E[i].h/2)k=i;
+    let k=i0;for(let i=i0+1;i<E.length;i++)if(c>E[i].top+E[i].h/2)k=i;for(let i=i0-1;i>=(cat||fe?0:1);i--)if(c<E[i].top+E[i].h/2)k=i;
     if(k!==j){j=k;E.forEach((o,i)=>{if(o!==me)o.n.style.transform=i>i0&&i<=j?`translateY(${-me.h-gap}px)`:i<i0&&i>=j?`translateY(${me.h+gap}px)`:''})}
     raf=requestAnimationFrame(step)};
   const move=q=>{if(q.pointerId===x.pointerId){cy=q.clientY;q.preventDefault()}};
   const end=q=>{if(q.pointerId!==x.pointerId)return;cancelAnimationFrame(raf);removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
     document.body.classList.remove('drags','catdrag');E.forEach(o=>{o.n.classList.remove('up','mv');o.n.style.transform=''});drag=null;
-    if(q.type==='pointerup'&&j!==i0){const o=E.map(z=>z.n);o.splice(i0,1);o.splice(j,0,el);cat?saveCats(o.map(n=>n.dataset.c)):saveItem(h.dataset.g,o,j)}else render();
+    if(q.type==='pointerup'&&j!==i0){const o=E.map(z=>z.n);o.splice(i0,1);o.splice(j,0,el);fe?saveEvs(o.map(n=>n.dataset.id)):cat?saveCats(o.map(n=>n.dataset.c)):saveItem(h.dataset.g,o,j)}else render();
     if(cat)$('gc-'+cat)?.scrollIntoView({block:'center'})};
   drag=true;addEventListener('pointermove',move,{passive:false});addEventListener('pointerup',end);addEventListener('pointercancel',end);step();
 });
-$('list').addEventListener('contextmenu',x=>{if(x.target.closest('.g'))x.preventDefault()});
+const griff=h=>h.dataset.ge?'.evw':h.dataset.gc?'.sec':'.row',saveEvs=l=>many(l.map((id,n)=>['events/'+id,'up',{ord:n+1}]));
+document.addEventListener('contextmenu',x=>{if(x.target.closest('.g'))x.preventDefault()});
 function saveCats(vis){const all=catOrd(),q=[...vis];put('settings/app','set',{...D.settings.get('app'),cats:all.map(c=>vis.includes(c)?q.shift():c)})}
 function saveItem(id,o,j){ // o: Überschriften und Zeilen in neuer Reihenfolge
   let k=j;while(!o[k].classList.contains('kat'))k--;const c=o[k].closest('.sec').dataset.c,row=n=>n?.classList.contains('row')?n.querySelector('.g').dataset.g:null;
@@ -187,10 +198,10 @@ function saveItem(id,o,j){ // o: Überschriften und Zeilen in neuer Reihenfolge
   L.splice(pr?L.indexOf(pr)+1:nx?L.indexOf(nx):0,0,id);
   many(L.map((x,n)=>['items/'+x,'up',x===id?{ord:n+1,cat:c}:{ord:n+1}]));
 }
-$('list').addEventListener('keydown',x=>{ // Pfeiltasten am Griff
-  const h=x.target.closest('.g'),d=x.key==='ArrowUp'?-1:x.key==='ArrowDown'?1:0;if(!h||!d)return;x.preventDefault();
-  const el=h.dataset.gc?h.closest('.sec'):h.closest('.row'),o=[...$('list').querySelectorAll(h.dataset.gc?'.sec':'.kat,.row')],i=o.indexOf(el),j=i+d;if(j<(h.dataset.gc?0:1)||j>=o.length)return;
-  o.splice(i,1);o.splice(j,0,el);h.dataset.gc?saveCats(o.map(n=>n.dataset.c)):saveItem(h.dataset.g,o,j)});
+document.addEventListener('keydown',x=>{ // Pfeiltasten am Griff
+  const h=x.target.closest?.('.g'),d=x.key==='ArrowUp'?-1:x.key==='ArrowDown'?1:0;if(!h||!d)return;x.preventDefault();
+  const fe=h.dataset.ge,el=h.closest(griff(h)),o=[...$(fe?'evs':'list').querySelectorAll(fe?`.evw[data-gr="${el.dataset.gr}"]`:h.dataset.gc?'.sec':'.kat,.row')],i=o.indexOf(el),j=i+d;if(j<(fe||h.dataset.gc?0:1)||j>=o.length)return;
+  o.splice(i,1);o.splice(j,0,el);fe?saveEvs(o.map(n=>n.dataset.id)):h.dataset.gc?saveCats(o.map(n=>n.dataset.c)):saveItem(h.dataset.g,o,j)});
 
 /* Kassenzettel einlesen: Foto -> lesen.js (Texterkennung) -> zettel.js (Artikel) -> Kontrolle -> Liste */
 const TEILE=['lesen-det.onnx','lesen-rec.onnx','lesen-zeichen.txt','ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm'],LAGER='festliste-lesen-1';
@@ -282,12 +293,67 @@ $('bkIn').onchange=async x=>{
   sheet('imp',[],`<h2>Sicherung einlesen</h2><p>Die Datei enthält ${ev.size} Feste${ev.size?': '+esc([...ev].map(i=>j.docs['events/'+i].name).join(', ')):''}.</p>${same.length?`<p style="margin-top:10px"><b>Schon auf diesem Gerät: ${esc(same.map(i=>D.events.get(i).name).join(', '))}.</b> Der Stand aus der Datei ersetzt sie.</p>`:''}<div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Einlesen</button></div>`,()=>{(async()=>{
     try{const ph=[];for(const [k,v] of Object.entries(j.fotos||{}))if(/^f[a-z0-9]+$/.test(k)&&/^data:image\/(jpeg|png|webp);base64,/.test(v)){const t=v.slice(5,v.indexOf(';')),s=atob(v.slice(v.indexOf(',')+1)),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);ph.push([k,new Blob([u],{type:t})])}
       await speicher.fotos(ph);const ops=[];for(const c of['items','comments','receipts'])for(const [i,o] of D[c])if(ev.has(o.eid)&&!j.docs[c+'/'+i])ops.push([c+'/'+i,'del']);
-      for(const k of ids)ops.push([k,'set',j.docs[k]]);await many(ops);if(!dead)toast('Eingelesen: '+ev.size+' Feste')}catch(e){bad(e)}})()})};
+      for(const k of ids){let v=j.docs[k];if(k==='settings/app'){const n=Array.isArray(v.eigene)?v.eigene:[];v={...v,eigene:[...n,...eigene().filter(a=>!n.some(b=>b?.id===a.id))]}}ops.push([k,'set',v])}await many(ops);if(!dead)toast('Eingelesen: '+ev.size+' Feste')}catch(e){bad(e)}})()})};
 
 /* Aktionen */
 let undo=null,tt=0;
-function toast(t,fn){$('toast').hidden=false;$('toast').firstElementChild.textContent=t;const b=$('toast').lastElementChild;b.hidden=!fn;undo=fn;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,fn?7000:3500)}
-$('toast').lastElementChild.onclick=()=>{$('toast').hidden=true;undo?.()};
+function toast(t,fn){$('toast').hidden=false;try{$('toast').hidePopover();$('toast').showPopover()}catch{}$('toast').firstElementChild.textContent=t;const b=$('toast').lastElementChild;b.hidden=!fn;undo=fn;clearTimeout(tt);tt=setTimeout(toastWeg,fn?7000:3500)}
+function toastWeg(){$('toast').hidden=true;try{$('toast').hidePopover()}catch{}undo=null;weg=[]}
+$('toast').lastElementChild.onclick=()=>{const f=undo;f?.();toastWeg()};
+let weg=[]; // rasch nacheinander Gelöschtes kommt zusammen zurück
+function delItem(id){const o=D.items.get(id);if(!o)return;const w=[...weg,[id,o]];put('items/'+id,'del');toast(w.length>1?w.length+' Artikel gelöscht':'Gelöscht: '+o.name,()=>many(w.map(([i,o])=>['items/'+i,'set',o])));weg=w}
+function delEvent(id){const zurueck=[['events/'+id,'set',D.events.get(id)]],ops=[['events/'+id,'del']];for(const c of['items','comments','receipts'])for(const [i,o] of D[c])if(o.eid===id){ops.push([c+'/'+i,'del']);zurueck.push([c+'/'+i,'set',o])}
+  if(cur===id)open('');many(ops);weg=[];toast('Gelöscht: '+zurueck[0][2].name,()=>many(zurueck))}
+
+/* Nach links wischen */
+let wi=null,auf=null,stumm=0;
+const zuWisch=()=>{if(auf){auf.classList.remove('offen');auf.firstElementChild.style.transform='';auf=null}};
+document.addEventListener('pointerdown',x=>{
+  if(auf&&!auf.contains(x.target)){zuWisch();stumm=Date.now()+400}
+  const el=x.target.closest('.sw');if(!el||drag||wi||x.button||x.target.closest('.g,.ac')||(edit&&el.classList.contains('evw')))return;
+  wi={el,sl:el.firstElementChild,x:x.clientX,y:x.clientY,id:x.pointerId,b:auf===el?-el.lastElementChild.offsetWidth:0,an:false,v:0};
+});
+document.addEventListener('pointermove',x=>{
+  if(!wi||x.pointerId!==wi.id)return;const dx=x.clientX-wi.x,dy=x.clientY-wi.y;
+  if(!wi.an){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){wi=null;return}if(Math.abs(dx)<10||(dx>0&&!wi.b))return;wi.an=true;wi.sl.classList.add('zieht');wi.el.classList.add('wisch')}
+  wi.v=Math.min(0,wi.b+dx);wi.sl.style.transform=`translateX(${wi.v}px)`;wi.el.classList.toggle('ganz',!!wi.el.dataset.ganz&&-wi.v>wi.el.offsetWidth*.5);
+});
+function wiEnde(x){
+  if(!wi||x.pointerId!==wi.id)return;const w=wi;wi=null;if(!w.an){if(w.b){zuWisch();stumm=Date.now()+400}return}stumm=Date.now()+400;w.sl.classList.remove('zieht');w.el.classList.remove('wisch','ganz');
+  const br=w.el.lastElementChild.offsetWidth,id=w.el.dataset.ganz;
+  if(!wischt&&w.v<-20){wischt=true;try{localStorage.setItem('fest-wisch','1')}catch{}}
+  if(x.type==='pointerup'&&id&&-w.v>w.el.offsetWidth*.5){auf=null;delItem(id)}
+  else if(x.type==='pointerup'&&-w.v>br*.45){auf=w.el;w.el.classList.add('offen');w.sl.style.transform=`translateX(${-br}px)`}
+  else{w.sl.style.transform='';w.el.classList.remove('offen');auf=null}
+}
+document.addEventListener('pointerup',wiEnde);document.addEventListener('pointercancel',wiEnde);
+document.addEventListener('click',x=>{ // Antippen nach dem Wischen soll nichts auslösen
+  if(x.target.closest('.ac')){auf=null;return}if(Date.now()<stumm&&x.isTrusted&&!x.target.closest('#toast')){stumm=0;x.stopPropagation();x.preventDefault()}},true);
+
+/* Abteilungen wählen und anlegen */
+const kachel=(c,an,fix)=>`<div><button type="button" class="k" style="--k:${FARBE[c]}" data-kw="${c}" aria-pressed="${an}" ${fix?'disabled':''}>${esc(CATS[c])}</button>${c[0]==='x'&&!fix?`<button type="button" class="kx" data-kdel="${c}" aria-label="${esc(CATS[c])} ganz löschen">×</button>`:''}</div>`;
+function katWahl(el,wahl,fix=new Set){ // el: Behälter im Formular, wahl: Set der gewählten
+  const mal=()=>{el.innerHTML=`<div class="kw">${catOrd().map(c=>kachel(c,wahl.has(c)||fix.has(c),fix.has(c))).join('')}</div><div class="neuk" style="margin-top:10px"><input class="fi" id="kn" maxlength="40" placeholder="Eigene Abteilung" aria-label="Name der eigenen Abteilung" autocomplete="off"><select class="fi" id="kb" aria-label="Bild">${FEST.map(c=>`<option value="${c}" ${c==='sonst'?'selected':''}>Bild: ${esc(CATS[c])}</option>`).join('')}</select><button type="button" class="btn" id="kneu">Anlegen</button></div>`};mal();
+  const neu=()=>{const name=$('kn').value.trim();if(!name)return $('kn').focus();const da=Object.keys(CATS).find(c=>CATS[c].toLowerCase()===name.toLowerCase());if(da)wahl.add(da);else{const id='x'+uid(),s=D.settings.get('app')||{};put('settings/app','set',{...s,eigene:[...eigene(),{id,name,bild:$('kb').value}]});wahl.add(id)}mal()};
+  el.onclick=x=>{const b=x.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.kw){wahl.has(d.kw)?wahl.delete(d.kw):wahl.add(d.kw);b.setAttribute('aria-pressed',wahl.has(d.kw))}
+    else if(d.kdel){if(!d.ok){d.ok=1;b.textContent='Löschen?';return}const s=D.settings.get('app');put('settings/app','set',{...s,eigene:eigene().filter(k=>k.id!==d.kdel)});wahl.delete(d.kdel);mal()}
+    else if(b.id==='kneu')neu()};
+  el.onkeydown=x=>{if(x.key==='Enter'&&x.target.id==='kn'){x.preventDefault();neu()}};
+}
+function katSheet(){const e=ev(),L=its(e.id),fix=new Set(L.map(catOf)),wahl=new Set((e.cats||[]).filter(c=>c in CATS&&!fix.has(c)));
+  sheet('kat',[],`<h2>Abteilungen hinzufügen</h2><div id="kwahl"></div><div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Übernehmen</button></div>`,()=>{if($('kn').value.trim())$('kneu').click();const alt=(e.cats||[]).filter(c=>fix.has(c));put('events/'+e.id,'up',{cats:[...alt,...[...wahl].filter(c=>c in CATS)]})});katWahl($('kwahl'),wahl,fix)}
+
+/* + in einer Abteilung: Schnellmenü mit bekannten und üblichen Artikeln */
+const UEBLICH={obst:'Äpfel|Bananen|Trauben|Zitronen|Kartoffeln|Zwiebeln|Knoblauch|Tomaten|Salatgurke|Paprika|Champignons|Blattsalat|Karotten',fleisch:'Kochschinken|Salami|Bacon|Bratwürste|Hackfleisch|Hähnchenbrust|Steaks|Schinkenwürfel|Aufschnitt',kuehl:'Butter|Raclette-Käse|Mozzarella|Milch|Sahne|Eier|Joghurt|Frischkäse|Kräuterquark|Schmand',tk:'Garnelen|Lachsfilet|Pommes|Pizza|Eiswürfel|Speiseeis|Gemüse|Beeren',brot:'Baguette|Semmeln|Brezen|Toastbrot|Bauernbrot|Kuchen|Mehl|Hefe',vorrat:'Ketchup|Senf|Mayonnaise|Grillsoße|Nudeln|Reis|Mais|Bohnen|Essiggurken|Öl|Essig|Salz|Pfeffer',snack:'Chips|Salzstangen|Erdnüsse|Schokolade|Gummibärchen|Kekse|Popcorn',drink:'Mineralwasser|Apfelsaft|Orangensaft|Cola|Limonade|Bier|Alkoholfreies Bier|Wein|Sekt|Kaffee',haus:'Servietten|Pappteller|Becher|Besteck|Müllbeutel|Alufolie|Küchenrolle|Kerzen|Luftballons|Grillkohle',sonst:'Eiswürfelbeutel|Geschenkpapier|Batterien|Feuerzeug|Pflaster'};
+function addSheet(c){
+  const kl=s=>s.toLowerCase(),da=()=>new Map(its(shown).map(i=>[kl(i.name),i.id])),start=da(),neu=new Map;
+  const V=[...new Map([...[...D.items.values()].filter(i=>catOf(i)===c).sort((a,b)=>(b.ord||0)-(a.ord||0)).map(i=>i.name),...(UEBLICH[c]||'').split('|')].filter(Boolean).map(n=>[kl(n),n])).values()].filter(n=>!start.has(kl(n))).slice(0,30);
+  sheet('add',[c],`<h2>${esc(CATS[c])}</h2><div class="schnell"><input class="fi" id="aq" placeholder="z. B. 3 Baguette" aria-label="Artikel" autocomplete="off" enterkeyhint="done"><button class="btn pri">Hinzufügen</button></div><div class="vs" id="vs"></div><div class="act"><button class="btn" type="button" id="fx" style="flex:1">Fertig</button></div>`,()=>{const t=$('aq').value.trim();if(t){const n=addItem(t,c);if(n){neu.set(kl(n.name),n.id);if(!V.some(v=>kl(v)===kl(n.name)))V.unshift(n.name)}$('aq').value='';mal()}$('aq').focus();return false});
+  const mal=()=>{const f=kl(parse($('aq').value).name),l=da();$('vs').innerHTML=V.map((n,i)=>!f||kl(n).includes(f)?`<button type="button" data-vi="${i}" aria-pressed="${l.has(kl(n))}">${esc(n)}</button>`:'').join('')};mal();$('aq').oninput=mal;
+  $('vs').onclick=x=>{const b=x.target.closest('button');if(!b)return;const n=V[b.dataset.vi],id=da().get(kl(n));if(id)put('items/'+id,'del');else{const q=parse($('aq').value).qty;addItem((q?nf(q)+' ':'')+n,c)}$('aq').value='';mal()};
+}
+
 const ev=()=>({id:shown,...D.events.get(shown)}),strip=({id,...o})=>o;
 document.addEventListener('click',x=>{
   const b=x.target.closest('button');if(!b)return;const d=b.dataset;
@@ -295,6 +361,15 @@ document.addEventListener('click',x=>{
   else if(d.tab){tab=d.tab;render()}
   else if(d.ck){const i=D.items.get(d.ck),e=ev();put('items/'+d.ck,'up',got(i,e)?{done:false,bought:null,left:null,short:false}:{done:true,bought:need(i,e)})}
   else if(d.ed)itemForm(d.ed);
+  else if(d.qs){const i=D.items.get(d.qs),e=ev(),v=schritt(need(i,e),i.unit,+d.d);put('items/'+d.qs,'up',{qty:v,base:portions(e)})}
+  else if(d.del)delItem(d.del);
+  else if(d.pl)addSheet(d.pl);
+  else if(d.kweg){const e=ev();put('events/'+e.id,'up',{cats:(e.cats||[]).filter(c=>c!==d.kweg)})}
+  else if(b.id==='addKat')katSheet();
+  else if(d.ee)eventForm(d.ee);
+  else if(d.ec)eventForm('',d.ec);
+  else if(d.ex)delEvent(d.ex);
+  else if(b.id==='nachDat')many(evList().filter(e=>e.ord!=null).map(e=>['events/'+e.id,'up',{ord:null}]));
   else if(d.zu){const k=shown+d.zu;zu.has(k)?zu.delete(k):zu.add(k);saveZu()}
   else if(d.v)look(d.v);
   else if(d.re)recForm(d.re);
@@ -306,6 +381,7 @@ document.addEventListener('click',x=>{
   else if(d.sug)addItem(d.sug);
   else if(b.id==='nextEv')eventForm('',shown);
 });
+$('edEv').onclick=()=>{edit=!edit;render()};
 $('back').onclick=()=>open('');
 $('newEv').onclick=()=>eventForm('');
 $('editEv').onclick=()=>eventForm(shown);
@@ -324,12 +400,13 @@ function parse(s){s=s.trim();let m=s.match(/^(\d+(?:[.,]\d+)?)\s*([a-zäöüß×
   return{qty:num(m[1]),unit:u||'',name:(u||!m[2]?'':m[2]+' ')+m[3]}}
 const known=n=>[...D.items.values()].filter(i=>i.name.toLowerCase()===n.toLowerCase()).pop();
 const guess=n=>{n=n.toLowerCase();for(const c in KEY)if(KEY[c].test(n))return c;return'sonst'};
-function addItem(s){
+function addItem(s,cat){
   const p=parse(s);if(!p.name)return;const e=ev(),k=known(p.name),dup=its(e.id).find(i=>i.name.toLowerCase()===p.name.toLowerCase());
-  $('qa').value='';sug();if(dup){toast('Steht schon auf der Liste');itemForm(dup.id);return}
+  $('qa').value='';sug();if(dup){toast('Steht schon auf der Liste');if(!cat)itemForm(dup.id);return}
   const id=uid(),same=k&&(!p.unit||p.unit===k.unit),use=p.qty==null&&k;
-  put('items/'+id,'set',{eid:e.id,name:k?.name||p.name,cat:k?.cat||guess(p.name),qty:use?k.qty:p.qty??1,base:use?k.base:portions(e),unit:p.unit||k?.unit||'Stück',size:same?k.size||'':'',price:same?k.price||0:0,fixed:!!k?.fixed,note:'',done:false,ord:Date.now()});
-  toast('Hinzugefügt: '+(k?.name||p.name),()=>put('items/'+id,'del'));
+  put('items/'+id,'set',{eid:e.id,name:k?.name||p.name,cat:cat||k?.cat||guess(p.name),qty:use?k.qty:p.qty??1,base:use?k.base:portions(e),unit:p.unit||k?.unit||'Stück',size:same?k.size||'':'',price:same?k.price||0:0,fixed:!!k?.fixed,note:'',done:false,ord:Date.now()});
+  if(!cat)toast('Hinzugefügt: '+(k?.name||p.name),()=>put('items/'+id,'del'));
+  return{id,name:k?.name||p.name};
 }
 $('qf').onsubmit=x=>{x.preventDefault();addItem($('qa').value)};
 function sug(){const p=parse($('qa').value),q=p.name.toLowerCase();let o=[];if(q.length>1){const have=new Set(its(shown).map(i=>i.name.toLowerCase()));o=[...new Set([...D.items.values()].map(i=>i.name))].filter(n=>n.toLowerCase().includes(q)&&!have.has(n.toLowerCase())).slice(0,6)}
@@ -361,10 +438,10 @@ function itemForm(id){
     if($('f-qty').value!==nf(n)||u!==i.unit||fixed!==!!i.fixed){o.qty=q;o.base=portions(e);if(i.done)o.bought=q}
     put('items/'+id,'up',o)});
   $('fimg').onclick=()=>imgAsk($('f-name').value.trim()||i.name);
-  $('fdel').onclick=()=>{const c=D.items.get(id);$('dlg').close();put('items/'+id,'del');toast('Gelöscht: '+i.name,()=>put('items/'+id,'set',c))};
+  $('fdel').onclick=()=>{$('dlg').close();delItem(id)};
 }
 function eventForm(id,from){
-  const e=id?D.events.get(id):null,src=from&&D.events.get(from),pad=n=>String(n).padStart(2,'0'),t=new Date,evs=evList().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const wahl=new Set,e=id?D.events.get(id):null,src=from&&D.events.get(from),pad=n=>String(n).padStart(2,'0'),t=new Date,evs=evList().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const y=o=>o.name+(day(o.date)&&!String(o.name).includes(day(o.date).getFullYear())?' '+day(o.date).getFullYear():'');
   const v=e||{name:'',type:src?.type||'Geburtstag',adults:src?.adults??10,kids:src?.kids||0,days:src?.days||1,date:`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`,note:''};
   sheet('event',[id,from],`<h2>${e?'Fest bearbeiten':'Neues Fest planen'}</h2><div class="f">
@@ -376,22 +453,24 @@ function eventForm(id,from){
   <label class="t">Tage<input id="f-da" type="number" inputmode="numeric" min="1" max="60" value="${+v.days||1}"></label>
   <p style="grid-column:span 6;color:var(--soft);font-size:14px">Ein Kind zählt wie ein halber Erwachsener. Mehrere Tage vervielfachen die Mengen.</p>
   ${e?`<label>Notiz<textarea id="f-en" maxlength="500">${esc(v.note)}</textarea></label>`:`<label>Einkaufsliste übernehmen von<select id="f-src"><option value="">Leere Liste</option><option value="zettel!">Kassenzettel einlesen</option>${evs.map(x=>`<option value="${esc(x.id)}" ${x.id===from?'selected':''}>${esc(y(x))}</option>`).join('')}</select></label>
-  <label class="c"><input type="checkbox" id="f-rest" checked><span>Reste berücksichtigen<small>Weniger von dem, was übrig blieb, mehr von dem, was fehlte.</small></span></label>`}</div>
+  <label class="c"><input type="checkbox" id="f-rest" checked><span>Reste berücksichtigen<small>Weniger von dem, was übrig blieb, mehr von dem, was fehlte.</small></span></label>
+  <div id="kblock" style="grid-column:span 6"><p style="font-size:14px;font-weight:600;margin-bottom:6px">Abteilungen für die neue Liste</p><div id="kwahl"></div></div>`}</div>
   <div class="act">${e?'<button class="btn danger" type="button" id="edel">Fest löschen</button>':''}<button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">${e?'Speichern':'Fest anlegen'}</button></div>`,()=>{
     const date=$('f-date').value,type=$('f-type').value,kids=Math.round(num($('f-ki').value)),o={type,date,name:$('f-ename').value.trim()||type+' '+date.slice(0,4),kids,adults:Math.max(kids?0:1,Math.round(num($('f-ad').value))),days:Math.max(1,Math.round(num($('f-da').value)))};
     if(e){o.note=$('f-en').value.trim();put('events/'+id,'up',o);return}
-    const nid=uid(),zt=$('f-src').value==='zettel!',s=zt?'':$('f-src').value,rest=$('f-rest').checked;const ops=[['events/'+nid,'set',{...o,note:'',at:Date.now()}]];let skip=[];
+    if($('kn')?.value.trim()&&!$('f-src').value)$('kneu').click();const nid=uid(),zt=$('f-src').value==='zettel!',s=zt?'':$('f-src').value,rest=$('f-rest').checked;const ops=[['events/'+nid,'set',{...o,note:'',at:Date.now(),cats:s?(D.events.get(s).cats||[]):zt?[]:[...wahl].filter(c=>c in CATS)}]];let skip=[];
     if(s){const se={id:s,...D.events.get(s)};for(const i of its(s)){const c=carry(i,se,rest);if(c.q<=0){skip.push(i.name);continue}
       ops.push(['items/'+uid(),'set',{eid:nid,name:i.name,cat:i.cat,qty:c.q,base:c.base,unit:i.unit,size:i.size||'',price:i.price||0,fixed:!!i.fixed,note:i.note||'',hint:c.hint,done:false,ord:i.ord||0}])}}
     many(ops);
     open(nid,'buy');scrollTo(0,0);if(zt)setTimeout(()=>scanForm(),60);
     if(skip.length)toast('Weggelassen, weil alles übrig blieb: '+skip.slice(0,3).join(', ')+(skip.length>3?' und '+(skip.length-3)+' weitere':''))});
+  if(!e){katWahl($('kwahl'),wahl);const z=()=>{const l=!$('f-src').value;$('kblock').hidden=!l;$('f-rest').closest('label').hidden=l||$('f-src').value==='zettel!'};$('f-src').onchange=z;z()}
   if(e)$('edel').onclick=x=>{const b=x.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Mit ganzer Liste löschen?';return}
-    $('dlg').close();const ops=[['events/'+id,'del']];for(const c of['items','comments','receipts'])for(const [i,o] of D[c])if(o.eid===id)ops.push([c+'/'+i,'del']);open('');many(ops);toast('Fest gelöscht')};
+    $('dlg').close();delEvent(id)};
 }
 
 /* Start */
-const VERSION=2;$('ver').textContent='Version '+VERSION;
+const VERSION=3;$('ver').textContent='Version '+VERSION;
 (async()=>{
   D=Object.fromEntries(COL.map(c=>[c,new Map]));
   try{const o=await speicher.lesen();for(const k in o){const [c,i]=k.split('/');D[c]?.set(i,o[k])}}

@@ -19,7 +19,7 @@
 <div id="app" data-v="home">
  <nav id="home" aria-label="Feste"><div>
   <div class="top"><h1>Festliste<svg class="kirsche" aria-hidden="true"><use href="#i-cherry"/></svg></h1></div>
-  <button class="btn pri" id="newEv" style="width:100%">Neues Fest planen</button>
+  <div class="hz"><button class="btn pri" id="newEv">Neues Fest planen</button><button class="btn" id="edEv" aria-pressed="false">Bearbeiten</button></div>
   <div id="evs"></div>
   <section id="sich"><h2>Sicherung</h2><p>Alle Daten liegen nur auf diesem Gerät. Mit einer Sicherungsdatei schützt du sie und überträgst sie auf ein anderes Gerät, zum Beispiel per AirDrop.</p>
    <div class="act"><button class="btn" id="bkOut">Sicherung erstellen</button><label class="btn file" for="bkIn">Sicherung einlesen<input type="file" id="bkIn"></label></div><small id="ver"></small></section>
@@ -58,7 +58,7 @@
 </div>
 <dialog id="dlg"><form id="df" method="dialog"></form></dialog>
 <dialog id="view" aria-label="Kassenzettel"><button id="vx" aria-label="Schließen">×</button><div><img id="vi" alt="Foto des Kassenzettels"></div></dialog>
-<div id="toast" role="status" hidden><span></span><button hidden>Rückgängig</button></div>
+<div id="toast" role="status" popover="manual" hidden><span></span><button hidden>Rückgängig</button></div>
 <script src="speicher.js"></script>
 <script src="zettel.js"></script>
 <script src="app.js"></script>

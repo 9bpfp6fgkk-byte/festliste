@@ -94,7 +94,7 @@ dialog form{padding:20px 18px}dialog h2{font-size:26px;margin-bottom:14px}
 .f .c small{display:block;font-weight:400;color:var(--soft);font-size:14px}
 .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.act .pri{flex:1}
 @media(max-width:600px){dialog{margin:auto 0 0;border-radius:20px 20px 0 0}}
-#toast{position:fixed;left:50%;translate:-50% 0;bottom:84px;z-index:9;background:var(--navy);color:#fff;border-radius:14px;padding:4px 8px 4px 16px;display:flex;align-items:center;gap:8px;min-height:48px;width:max-content;max-width:calc(100% - 32px);box-shadow:0 0 0 1px #ffffff40}
+#toast{position:fixed;inset:auto auto 84px 50%;margin:0;border:0;translate:-50% 0;z-index:9;background:var(--navy);color:#fff;border-radius:14px;padding:4px 8px 4px 16px;display:flex;align-items:center;gap:8px;min-height:48px;width:max-content;max-width:calc(100% - 32px);box-shadow:0 0 0 1px #ffffff40}
 #toast button{color:var(--lemon);min-height:44px;padding:0 10px;font-weight:600}
 #sync{background:var(--lemon);color:var(--navy);padding:8px 16px;font-size:14px;text-align:center}
 @media(max-width:899px){#app[data-v=home] #event,#app[data-v=event] #home{display:none}}
@@ -111,16 +111,41 @@ body{padding-top:env(safe-area-inset-top,0px)}
 /* Abteilungen mit Bild */
 .sec{margin-top:14px}
 .pane .kat{margin:0;display:flex;border-radius:16px;overflow:hidden;color:#111a45;background-color:var(--k);min-height:62px;align-items:stretch;font-size:19px}
-.kat .z{flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:0 0 0 14px;font:inherit;background:right 4px center/auto 48px no-repeat}
-.kat .z>span{flex:1;padding:8px 146px 8px 0}.kat small{display:block;font:500 14px/1.2 Figtree,sans-serif;color:#111a45!important;margin-top:3px}
+.kat .z{flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:0 0 0 14px;font:inherit}
+.kat .b{flex:none;width:137px;height:48px;background:right center/auto 100% no-repeat}
+.kat .pl{flex:none;width:44px;color:#111a45;display:grid;place-items:center}.kat .pl svg,.pls{width:20px}
+.kat .z>span{flex:1;padding:8px 4px 8px 0}.kat small{display:block;font:500 14px/1.2 Figtree,sans-serif;color:#111a45!important;margin-top:3px}
 .kat .pf{flex:none;width:11px;height:11px;border:solid;border-width:0 3px 3px 0;transform:rotate(45deg);margin:-5px 4px 0 2px;transition:transform .15s}
 .zu .pf{transform:rotate(-45deg);margin-top:0}
 .kat .g{color:#111a45;width:40px;height:auto}
-@media(max-width:500px){.pane .kat{font-size:18px}.kat .z{background-size:auto 40px;padding-left:10px}.kat .z>span{padding-right:120px}}
+@media(max-width:500px){.pane .kat{font-size:18px}.kat .z{padding-left:10px}.kat .b{width:74px;height:40px}.kat .g,.kat .pl{width:36px}}
 .zu ul,.zu .rest,.catdrag #list ul{display:none}
 .g{flex:none;width:36px;height:56px;margin-right:-10px;display:grid;place-items:center;touch-action:none;cursor:grab;color:var(--soft);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .kat .g{margin:0}
 .g svg{width:18px;pointer-events:none}
+/* Wischen: .sl gleitet über die Knöpfe in .ac */
+.sw{position:relative;overflow:hidden;background:var(--bg)}
+.sl{position:relative;z-index:1;background:var(--bg);display:flex;align-items:center;flex:1;touch-action:pan-y;transition:transform .18s}
+.sl.zieht{transition:none}
+.ac{position:absolute;inset:0 0 0 auto;display:flex;visibility:hidden}.offen>.ac,.wisch>.ac{visibility:visible}
+.ac button{padding:0 16px;font-weight:600;font-size:15px;background:var(--field);min-height:44px}.ac .weg{background:#c2281f;color:#fff}
+.offen>.sl>*{pointer-events:none}
+.wisch.ganz{background:#c2281f}
+.amt .qs{flex:none;width:32px;height:56px;display:grid;place-items:center;color:var(--link)}.qs svg{width:18px}.qs:disabled{opacity:.25}
+.row .amt{display:flex;align-items:center;max-width:none;text-align:center;font-size:13px}.row .amt>span{min-width:44px;max-width:72px}.done .amt>span{padding-right:14px}
+.evw{border-bottom:1px solid var(--line)}.evw .ev{border:0;flex:1}.evw .g{margin:0 -8px 0 0}
+.edit .ac{position:static;visibility:visible;gap:8px;padding:0 0 12px}.edit .ac button{border-radius:10px;padding:0 12px}.edit .evw.sel .ac{display:flex}
+.hz{display:flex;gap:8px}.hz .pri{flex:1}.hz .btn{padding:0 14px}#edEv[aria-pressed=true]{background:var(--cloth);color:#fff}
+.leer{padding:10px 2px;color:var(--soft);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.zu .leer,.catdrag .leer{display:none}
+.tip{font-size:14px;color:var(--soft);padding-top:4px}
+.kw{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;grid-column:span 6}
+.kw>div{position:relative}.kw .k{width:100%;min-height:56px;border-radius:12px;background:var(--k);color:#111a45;font-weight:600;font-size:15px;line-height:1.15;text-align:left;padding:6px 10px 6px 44px;background-position:8px center;overflow-wrap:anywhere}
+.kw .k::before{content:"";position:absolute;left:8px;top:50%;translate:0 -50%;width:24px;height:24px;border-radius:50%;border:2px solid #111a45;background:#fff}
+.kw .k[aria-pressed=true]::before{background:#1f3fd6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.6'/%3E%3C/svg%3E") center/16px no-repeat}
+.kw .k:disabled{opacity:.5;cursor:default}.kw .kx{position:absolute;right:0;top:0;min-width:40px;height:100%;color:#111a45;font-weight:600;font-size:20px;padding:0 8px}.kw .kx[data-ok]{background:#c2281f;color:#fff;border-radius:12px;font-size:14px}
+.neuk{display:flex;gap:8px;grid-column:span 6;flex-wrap:wrap}.neuk input{flex:2 1 150px}.neuk select{flex:1 1 130px}.neuk .fi{width:auto}
+.vs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.vs button{min-height:44px;padding:0 14px;border-radius:22px;background:var(--field);font-weight:500}.vs button[aria-pressed=true]{background:var(--cloth);color:#fff}
+.schnell{display:flex;gap:8px}.schnell .btn{flex:none}
 .row{background:var(--bg)}
 .drags{-webkit-user-select:none;user-select:none}
 .drags .mv{transition:transform .14s}
