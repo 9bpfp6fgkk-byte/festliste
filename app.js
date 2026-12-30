@@ -2,9 +2,8 @@
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const CATS={obst:'Obst & Gemüse',fleisch:'Fleisch & Wurst',kuehl:'Kühlregal',tk:'Tiefkühl',brot:'Brot & Backen',vorrat:'Vorrat & Soßen',snack:'Süßes & Knabbern',drink:'Getränke',haus:'Haushalt & Deko',sonst:'Sonstiges'};
-const KEY={tk:/tiefk|tk |eis\b|eiswürfel|pommes/,drink:/wasser|saft|cola|bier|wein|sekt|prosecco|limo|schorle|fanta|spezi|schnaps|likör|kaffee|tee\b|getränk|williams/,brot:/brot|baguette|semmel|brötchen|toast|breze|mehl|hefe|kuchen/,snack:/chips|schoko|gummi|haribo|nüsse|keks|salzst|popcorn|riegel/,kuehl:/käse|milch|butter|sahne|joghurt|quark|mozzarella|raclette|eier|schmand|lachs/,fleisch:/fleisch|wurst|würst|schinken|salami|bacon|speck|filet|steak|hähnchen|pute|hack/,vorrat:/soße|sauce|senf|ketchup|mayo|nudel|reis|öl|essig|salz|pfeffer|gewürz|mais|linsen|bohnen|dose|zucker|gurken im glas|müsli/,haus:/serviette|teller|becher|besteck|folie|müll|kerze|deko|ballon|papier|spül|grillkohle|rakete|feuerwerk/,obst:/apfel|äpfel|banane|traube|zitrone|orange|beere|melone|ananas|tomate|gurke|paprika|zwiebel|knoblauch|kartoffel|salat|karotte|möhre|lauch|pilz|champignon|zucchini|avocado|kräuter/};
-const PL={Packung:'Packungen',Flasche:'Flaschen',Dose:'Dosen',Beutel:'Beutel',Glas:'Gläser',Schale:'Schalen',Netz:'Netze',Tafel:'Tafeln',Kasten:'Kästen',Bund:'Bund','Stück':'Stück',kg:'kg',g:'g',l:'l',ml:'ml'};
-const ALIAS={x:'Stück',stk:'Stück',pck:'Packung',pkg:'Packung',päckchen:'Packung',liter:'l',gramm:'g',kilo:'kg',kisten:'Kasten',kiste:'Kasten'};for(const u in PL){ALIAS[u.toLowerCase()]=u;ALIAS[PL[u].toLowerCase()]=u}
+const PL={Packung:'Packungen',Flasche:'Flaschen',Dose:'Dosen',Beutel:'Beutel',Glas:'Gläser',Schale:'Schalen',Becher:'Becher',Tüte:'Tüten',Tube:'Tuben',Rolle:'Rollen',Kopf:'Köpfe',Netz:'Netze',Tafel:'Tafeln',Kasten:'Kästen',Bund:'Bund','Stück':'Stück',kg:'kg',g:'g',l:'l',ml:'ml'};
+const ALIAS={x:'Stück',stk:'Stück',pck:'Packung',pkg:'Packung',päckchen:'Packung',pack:'Packung',paket:'Packung',pakete:'Packung',stücke:'Stück',tütchen:'Tüte',liter:'l',gramm:'g',kilo:'kg',kisten:'Kasten',kiste:'Kasten'};for(const u in PL){ALIAS[u.toLowerCase()]=u;ALIAS[PL[u].toLowerCase()]=u}
 const TYPES=['Silvester','Geburtstag','Trainingslager','Weihnachten','Grillfest','Hochzeit','Sonstiges'];
 const nf=n=>(+n).toLocaleString('de-DE',{maximumFractionDigits:2}),eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const num=s=>{s=String(s).replace(/[^\d.,]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)&&n>=0?n:0};
@@ -61,12 +60,14 @@ const AB='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-widt
 // eigene Abteilungen (settings/app.eigene) zu den festen dazunehmen
 const eigene=()=>(D.settings.get('app')?.eigene||[]).filter(k=>/^x[a-z0-9]+$/.test(k?.id)&&k.name);
 function syncCats(){const E=eigene();for(const c in CATS)if(c[0]==='x'&&!E.some(k=>k.id===c))delete CATS[c];for(const k of E){const b=FEST.includes(k.bild)?k.bild:'sonst';CATS[k.id]=String(k.name);FARBE[k.id]=FARBE[b];BILD[k.id]=b}}
+const KORB='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18l-2 9.5H5zM8 10l3-6M16 10l-3-6M9.5 13.5v3M14.5 13.5v3"/></svg>',MIK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0V6A2.5 2.5 0 0 1 12 3.5zM6 11a6 6 0 0 0 12 0M12 17v3.5"/></svg>',FOTO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const GR='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h12M3 9h12M3 12.5h12"/></svg>';
 const isZu=c=>zu.has(shown+c)&&!(tab==='buy'&&$('find').value.trim());
 const kat=(c,t,grab)=>`<h2 class="kat" style="--k:${FARBE[c]}"><button class="z" id="z-${c}" data-zu="${c}" aria-expanded="${!isZu(c)}"><i class="pf"></i><span>${esc(CATS[c])}<small>${t}</small></span><i class="b" style="background-image:url(${BILD[c]}.webp)"></i></button>${grab?`<button class="pl" id="pl-${c}" data-pl="${c}" aria-label="Artikel bei ${esc(CATS[c])} hinzufügen">${PLUS}</button><button class="g" id="gc-${c}" data-gc="${c}" aria-label="Abteilung ${esc(CATS[c])} verschieben">${GR}</button>`:''}</h2>`;
 function html(el,s){if(el._h===s)return;const f=document.activeElement?.id,inn=f&&el.contains(document.activeElement);el._h=s;el.innerHTML=s;if(inn)$(f)?.focus({preventScroll:true})}
 const rel=n=>n===0?'heute':n===1?'morgen':n>1?'in '+n+' Tagen':n===-1?'gestern':'vorbei';
-const people=e=>(e.adults||0)+(e.kids?' + '+e.kids+(e.kids==1?' Kind':' Kinder'):(e.adults==1?' Person':' Personen'))+(e.days>1?', '+e.days+' Tage':'');
+const istL=e=>e?.typ==='liste';
+const people=e=>istL(e)?'':(e.adults||0)+(e.kids?' + '+e.kids+(e.kids==1?' Kind':' Kinder'):(e.adults==1?' Person':' Personen'))+(e.days>1?', '+e.days+' Tage':'');
 function open(id,t){location.hash=id?'event-'+id:'feste';if(t)tab=t;route()}
 function route(){const m=location.hash.match(/^#event-([a-z0-9-]+)$/);cur=m?m[1]:'';render()}
 addEventListener('hashchange',route);
@@ -75,21 +76,21 @@ addEventListener('hashchange',route);
 function reih(L,r){const a=L.filter(e=>e.ord!=null).sort((x,y)=>x.ord-y.ord);for(const e of L.filter(e=>e.ord==null)){const i=a.findIndex(x=>(diff(x)-diff(e))*r>0);a.splice(i<0?a.length:i,0,e)}return a}
 let edit=false;
 function render(){
-  if(!D||drag)return;syncCats();const ready=true,evs=evList();
+  if(!D||drag)return;syncCats();const ready=true,alle=evList(),li=alle.filter(istL).sort((a,b)=>(b.at||0)-(a.at||0)),evs=alle.filter(e=>!istL(e));{const a=li.filter(e=>e.ord!=null).sort((x,y)=>x.ord-y.ord);if(a.length){const n=li.filter(e=>e.ord==null);li.splice(0,li.length,...n,...a)}}
   const up=reih(evs.filter(e=>diff(e)>=0).sort((a,b)=>diff(a)-diff(b)),1),old=reih(evs.filter(e=>diff(e)<0).sort((a,b)=>diff(b)-diff(a)),-1);
-  const wide=innerWidth>=900;let id=cur;if(!D.events.has(id))id=wide?(up[0]||old[0])?.id||'':'';
+  const wide=innerWidth>=900;let id=cur;if(!D.events.has(id))id=wide?(up[0]||li[0]||old[0])?.id||'':'';
   const e=id&&{id,...D.events.get(id)};shown=id;
   $('app').dataset.v=id?'event':'home';
-  const evRow=(x,n)=>{const d=day(x.date),l=its(x.id),k=l.filter(i=>got(i,x)).length;return `<div class="evw sw" data-gr="${n}" data-id="${esc(x.id)}"><div class="sl"><button class="ev ${n?'next':''} ${x.id===id?'sel':''}" id="ev-${esc(x.id)}" data-ev="${esc(x.id)}"><span class="day"><b>${d?d.getDate():'?'}</b>${d?d.toLocaleDateString('de-DE',{month:'short'}):''}</span><span><strong>${esc(x.name)}</strong><small>${esc(people(x))}, ${n?`${k} von ${l.length} erledigt`:(d?d.getFullYear():'')+', '+l.length+' Artikel'}</small></span></button><button class="g" id="ge-${esc(x.id)}" data-ge="${esc(x.id)}" aria-label="${esc(x.name)} verschieben">${GR}</button></div><div class="ac"><button data-ee="${esc(x.id)}">Ändern</button><button data-ec="${esc(x.id)}">Kopieren</button><button class="weg" data-ex="${esc(x.id)}">Löschen</button></div></div>`};
-  html($('evs'),(up.length?'<h2>Steht an</h2>'+up.map(x=>evRow(x,1)).join(''):'')+(old.length?'<h2>Vergangene Feste</h2>'+old.map(x=>evRow(x,0)).join(''):'')+(evs.some(e=>e.ord!=null)?'<button class="txt" id="nachDat">Wieder nach Datum ordnen</button>':'')+(!evs.length?`<div class="empty"><h2>${dead?'Keine Daten':ready?'Noch kein Fest geplant':'Feste werden geladen'}</h2><p>${ready&&!dead?'Lege dein erstes Fest an. Danach dient es als Vorlage für das nächste.':''}</p></div>`:''));
-  $('newEv').disabled=!ready;$('edEv').hidden=!evs.length;$('edEv').setAttribute('aria-pressed',edit);$('edEv').textContent=edit?'Fertig':'Bearbeiten';$('evs').classList.toggle('edit',edit);
-  $('none').hidden=!!e;for(const x of['hd','tabs'])$(x).hidden=!e;
+  const evRow=(x,n)=>{const d=day(x.date),l=its(x.id),k=l.filter(i=>got(i,x)).length;return `<div class="evw sw" data-gr="${n}" data-id="${esc(x.id)}"><div class="sl"><button class="ev ${n?'next':''} ${x.id===id?'sel':''}" id="ev-${esc(x.id)}" data-ev="${esc(x.id)}"><span class="day">${n===2?KORB:`<b>${d?d.getDate():'?'}</b>${d?d.toLocaleDateString('de-DE',{month:'short'}):''}`}</span><span><strong>${esc(x.name)}</strong><small>${n===2?'':esc(people(x))+', '}${n?`${k} von ${l.length} erledigt`:(d?d.getFullYear():'')+', '+l.length+' Artikel'}</small></span></button><button class="g" id="ge-${esc(x.id)}" data-ge="${esc(x.id)}" aria-label="${esc(x.name)} verschieben">${GR}</button></div><div class="ac"><button data-ee="${esc(x.id)}">Ändern</button><button data-ec="${esc(x.id)}">Kopieren</button><button class="weg" data-ex="${esc(x.id)}">Löschen</button></div></div>`};
+  html($('evs'),(li.length?'<h2>Einkaufslisten</h2>'+li.map(x=>evRow(x,2)).join(''):'')+(up.length?'<h2>Steht an</h2>'+up.map(x=>evRow(x,1)).join(''):'')+(old.length?'<h2>Vergangene Feste</h2>'+old.map(x=>evRow(x,0)).join(''):'')+(alle.some(e=>e.ord!=null)?'<button class="txt" id="nachDat">Wieder nach Datum ordnen</button>':'')+(!alle.length?`<div class="empty"><h2>${dead?'Keine Daten':ready?'Noch nichts geplant':'Feste werden geladen'}</h2><p>${ready&&!dead?'Schreib, diktiere oder fotografiere eine Einkaufsliste. Oder plane ein Fest, dann rechnet die App die Mengen nach Personen aus.':''}</p></div>`:''));
+  $('newEv').disabled=$('newLi').disabled=!ready;$('edEv').hidden=!alle.length;$('edEv').setAttribute('aria-pressed',edit);$('edEv').textContent=edit?'Fertig':'Bearbeiten';$('evs').classList.toggle('edit',edit);
+  if(istL(e)&&tab==='rest')tab='buy';$('event').classList.toggle('liste',istL(e));$('none').hidden=!!e;for(const x of['hd','tabs'])$(x).hidden=!e;
   for(const t of['buy','cost','rest','talk']){$('p-'+t).hidden=!e||tab!==t;$('tab-'+t).setAttribute('aria-selected',tab===t)}
   $('add').hidden=!e||tab!=='buy';
   if(!e){$('noneT').textContent=dead?'Keine Daten':ready?'Wähle ein Fest':'Feste werden geladen';$('noneP').textContent=ready?'Oder plane links ein neues.':'';return}
   /* Kopf */
   $('ttl').textContent=e.name;const d=day(e.date);
-  $('when').textContent=(d?d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', '+rel(diff(e)):'Ohne Datum')+(e.note?'\n'+e.note:'');$('when').style.whiteSpace='pre-wrap';
+  $('when').textContent=istL(e)?'Einkaufsliste vom '+new Date(e.at).toLocaleDateString('de-DE',{day:'numeric',month:'long'}):(d?d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', '+rel(diff(e)):'Ohne Datum')+(e.note?'\n'+e.note:'');$('when').style.whiteSpace='pre-wrap';
   const st=[['adults','Erwachsene'],['kids','Kinder'],...(e.days>1?[['days','Tage']]:[])];
   if($('steps').dataset.k!==id+st.length){$('steps').dataset.k=id+st.length;$('steps').innerHTML=st.map(([k,l])=>`<div class="step"><label for="n-${k}">${l}</label><span class="num"><button data-n="${k}" data-d="-1" id="m-${k}" aria-label="${l}: eins weniger">−</button><input id="n-${k}" data-n="${k}" type="number" inputmode="numeric" min="0" max="999"><button data-n="${k}" data-d="1" id="p-${k}" aria-label="${l}: eins mehr">+</button></span></div>`).join('')}
   for(const [k] of st){const i=$('n-'+k);if(document.activeElement!==i)i.value=e[k]||0}
@@ -196,7 +197,7 @@ function saveItem(id,o,j){ // o: Überschriften und Zeilen in neuer Reihenfolge
   let k=j;while(!o[k].classList.contains('kat'))k--;const c=o[k].closest('.sec').dataset.c,row=n=>n?.classList.contains('row')?n.querySelector('.g').dataset.g:null;
   const L=its(shown).filter(i=>catOf(i)===c&&i.id!==id).map(i=>i.id),pr=row(o[j-1]),nx=row(o[j+1]);
   L.splice(pr?L.indexOf(pr)+1:nx?L.indexOf(nx):0,0,id);
-  many(L.map((x,n)=>['items/'+x,'up',x===id?{ord:n+1,cat:c}:{ord:n+1}]));
+  const it=D.items.get(id);many([...L.map((x,n)=>['items/'+x,'up',x===id?{ord:n+1,cat:c}:{ord:n+1}]),...(catOf(it)!==c?lerne(it.name,c):[])]);
 }
 document.addEventListener('keydown',x=>{ // Pfeiltasten am Griff
   const h=x.target.closest?.('.g'),d=x.key==='ArrowUp'?-1:x.key==='ArrowDown'?1:0;if(!h||!d)return;x.preventDefault();
@@ -239,7 +240,7 @@ function scanForm(F=[],alt=false){ // alt: Fotos liegen schon unter Kosten
   }
 }
 function pruefen(E,F,alt){
-  const e=ev(),da=new Map(its(e.id).map(i=>[i.name.toLowerCase(),i])),vorbei=alt||diff(e)<0,alias=new Map([...D.items.values()].filter(i=>i.roh).map(i=>[i.roh,i]));
+  const e=ev(),da=new Map(its(e.id).map(i=>[i.name.toLowerCase(),i])),vorbei=alt||(!istL(e)&&diff(e)<0),alias=new Map([...D.items.values()].filter(i=>i.roh).map(i=>[i.roh,i]));
   const A=E.artikel.map(a=>{const k=alias.get(a.roh);return{...a,name:k?.name||a.name,cat:k?.cat||a.cat||guess(a.name)}});
   const units=u=>opt({...Object.fromEntries(Object.keys(PL).map(x=>[x,x])),...(PL[u]?{}:{[u]:u})},u);
   $('s2').hidden=false;$('s1').hidden=true;$('dlg').scrollTop=0;
@@ -248,14 +249,14 @@ function pruefen(E,F,alt){
   <div id="lz">${A.map((a,i)=>{const d=da.has(a.name.toLowerCase());return `<div class="les ${d&&!vorbei?'aus':''}"><input type="checkbox" id="k-${i}" ${d&&!vorbei?'':'checked'} aria-label="Übernehmen"><input class="nm" id="na-${i}" maxlength="120" value="${esc(a.name)}" aria-label="Artikel"><input class="q" id="q-${i}" inputmode="decimal" value="${String(a.qty).replace('.',',')}" aria-label="Menge"><select id="u-${i}" aria-label="Einheit">${units(a.unit)}</select><input id="pr-${i}" inputmode="decimal" value="${a.price?a.price.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}):''}" placeholder="Preis" aria-label="Preis je Einheit in Euro">${a.size||d?`<small>${esc([a.size&&'Größe '+a.size,d&&'steht schon auf der Liste'].filter(Boolean).join(', '))}</small>`:''}</div>`}).join('')}</div>
   <div class="f" style="margin-top:14px">
   <label class="c"><input type="checkbox" id="z-ok" ${vorbei?'checked':''}><span>Schon eingekauft<small>Die Artikel werden gleich abgehakt.</small></span></label>
-  <label id="z-pl">Der Einkauf war für so viele Personen<input id="z-p" type="number" inputmode="numeric" min="1" max="999" value="${Math.max(1,Math.round(portions(e)/(e.days||1)))}"></label>
+  <label id="z-pl" ${istL(e)?'data-l':''}>Der Einkauf war für so viele Personen<input id="z-p" type="number" inputmode="numeric" min="1" max="999" value="${Math.max(1,Math.round(portions(e)/(e.days||1)))}"></label>
   <label class="c"><input type="checkbox" id="z-n" ${E.netto?'checked':''}><span>Preise sind ohne Mehrwertsteuer<small>Dann kommen 7 % dazu, bei Getränken und Haushalt 19 %.</small></span></label>
   ${F.length&&!alt?`<label class="c"><input type="checkbox" id="z-k" checked><span>Zettel unter Kosten ablegen<small>${E.summe?'Mit dem Betrag '+eur(E.summe):'Den Betrag kannst du dort eintragen'}</small></span></label>`:''}</div>
   <div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri" id="zok"></button></div>`;
-  const zahlen=()=>{const n=A.filter((_,i)=>$('k-'+i).checked).length;$('zok').textContent=n+' Artikel übernehmen';$('zok').disabled=!n;$('z-pl').hidden=$('z-ok').checked};zahlen();
+  const zahlen=()=>{const n=A.filter((_,i)=>$('k-'+i).checked).length;$('zok').textContent=n+' Artikel übernehmen';$('zok').disabled=!n;$('z-pl').hidden=$('z-ok').checked||istL(e)};zahlen();
   $('s2').onchange=x=>{const m=x.target.id.match(/^k-(\d+)$/);if(m)x.target.closest('.les').classList.toggle('aus',!x.target.checked);zahlen()};
   form.go=()=>{
-    const kauf=$('z-ok').checked,base=kauf?portions(e):Math.max(1,num($('z-p').value))*(e.days||1),ops=[],neu=new Map;let o=Math.max(0,...its(e.id).map(i=>i.ord||0));
+    const kauf=$('z-ok').checked,base=kauf||istL(e)?portions(e):Math.max(1,num($('z-p').value))*(e.days||1),ops=[],neu=new Map;let o=Math.max(0,...its(e.id).map(i=>i.ord||0));
     for(let i=0;i<A.length;i++){if(!$('k-'+i).checked)continue;const a=A[i],name=$('na-'+i).value.trim(),q=num($('q-'+i).value);if(!name||!q){$(name?'q-'+i:'na-'+i).focus();toast(name?'Gib eine Menge über 0 ein':'Gib dem Artikel einen Namen');return false}
       const unit=$('u-'+i).value,p=num($('pr-'+i).value),price=$('z-n').checked?+(p*(/^(drink|haus)$/.test(a.cat)?1.19:1.07)).toFixed(4):p,key=name.toLowerCase(),v=neu.get(key);
       if(v&&v.unit===unit){v.qty=+(v.qty+q).toFixed(3);if(kauf)v.bought=v.qty;continue}
@@ -293,7 +294,7 @@ $('bkIn').onchange=async x=>{
   sheet('imp',[],`<h2>Sicherung einlesen</h2><p>Die Datei enthält ${ev.size} Feste${ev.size?': '+esc([...ev].map(i=>j.docs['events/'+i].name).join(', ')):''}.</p>${same.length?`<p style="margin-top:10px"><b>Schon auf diesem Gerät: ${esc(same.map(i=>D.events.get(i).name).join(', '))}.</b> Der Stand aus der Datei ersetzt sie.</p>`:''}<div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Einlesen</button></div>`,()=>{(async()=>{
     try{const ph=[];for(const [k,v] of Object.entries(j.fotos||{}))if(/^f[a-z0-9]+$/.test(k)&&/^data:image\/(jpeg|png|webp);base64,/.test(v)){const t=v.slice(5,v.indexOf(';')),s=atob(v.slice(v.indexOf(',')+1)),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);ph.push([k,new Blob([u],{type:t})])}
       await speicher.fotos(ph);const ops=[];for(const c of['items','comments','receipts'])for(const [i,o] of D[c])if(ev.has(o.eid)&&!j.docs[c+'/'+i])ops.push([c+'/'+i,'del']);
-      for(const k of ids){let v=j.docs[k];if(k==='settings/app'){const n=Array.isArray(v.eigene)?v.eigene:[];v={...v,eigene:[...n,...eigene().filter(a=>!n.some(b=>b?.id===a.id))]}}ops.push([k,'set',v])}await many(ops);if(!dead)toast('Eingelesen: '+ev.size+' Feste')}catch(e){bad(e)}})()})};
+      for(const k of ids){let v=j.docs[k];if(k==='settings/app'){const n=Array.isArray(v.eigene)?v.eigene:[];v={...v,gelernt:{...D.settings.get('app')?.gelernt,...v.gelernt},eigene:[...n,...eigene().filter(a=>!n.some(b=>b?.id===a.id))]}}ops.push([k,'set',v])}await many(ops);if(!dead)toast('Eingelesen: '+ev.size+' Feste')}catch(e){bad(e)}})()})};
 
 /* Aktionen */
 let undo=null,tt=0;
@@ -328,7 +329,7 @@ function wiEnde(x){
 }
 document.addEventListener('pointerup',wiEnde);document.addEventListener('pointercancel',wiEnde);
 document.addEventListener('click',x=>{ // Antippen nach dem Wischen soll nichts auslösen
-  if(x.target.closest('.ac')){auf=null;return}if(Date.now()<stumm&&x.isTrusted&&!x.target.closest('#toast')){stumm=0;x.stopPropagation();x.preventDefault()}},true);
+  if(x.target.closest('.ac')){auf=null;return}if(Date.now()<stumm&&x.isTrusted&&x.detail&&!x.target.closest('#toast')){stumm=0;x.stopPropagation();x.preventDefault()}},true);
 
 /* Abteilungen wählen und anlegen */
 const kachel=(c,an,fix)=>`<div><button type="button" class="k" style="--k:${FARBE[c]}" data-kw="${c}" aria-pressed="${an}" ${fix?'disabled':''}>${esc(CATS[c])}</button>${c[0]==='x'&&!fix?`<button type="button" class="kx" data-kdel="${c}" aria-label="${esc(CATS[c])} ganz löschen">×</button>`:''}</div>`;
@@ -343,6 +344,46 @@ function katWahl(el,wahl,fix=new Set){ // el: Behälter im Formular, wahl: Set d
 }
 function katSheet(){const e=ev(),L=its(e.id),fix=new Set(L.map(catOf)),wahl=new Set((e.cats||[]).filter(c=>c in CATS&&!fix.has(c)));
   sheet('kat',[],`<h2>Abteilungen hinzufügen</h2><div id="kwahl"></div><div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Übernehmen</button></div>`,()=>{if($('kn').value.trim())$('kneu').click();const alt=(e.cats||[]).filter(c=>fix.has(c));put('events/'+e.id,'up',{cats:[...alt,...[...wahl].filter(c=>c in CATS)]})});katWahl($('kwahl'),wahl,fix)}
+
+/* Einkaufsliste aus Text, Diktat oder Foto */
+function eintragen(eid,L,vor=[]){ // L: [{name,qty,unit,size,price}] -> Artikel anlegen, Doppelte zusammenfassen
+  const neu=new Map(vor.filter(o=>o[0].startsWith('items/')).map(o=>[o[2].name.toLowerCase(),o])),da=new Map(its(eid).map(i=>[i.name.toLowerCase(),i])),e=vor.find(o=>o[0]==='events/'+eid)?.[2]||D.events.get(eid),ops=[...vor],weg=[];let ord=Math.max(0,...its(eid).map(i=>i.ord||0)),n=0,schon=0;
+  for(const a of L){const k=a.name.toLowerCase();if(da.has(k)||neu.has(k)){schon++;continue}
+    const b=known(a.name),id=uid(),gl=b&&(!a.unit||a.unit===b.unit),use=a.qty==null&&b&&!istL(e)&&!istL(D.events.get(b.eid)),o=['items/'+id,'set',{eid,name:b?.name||a.name,cat:(b&&catOf(b))||guess(a.name),qty:use?b.qty:a.qty??1,base:use?b.base:portions(e),unit:a.unit||b?.unit||'Stück',size:a.size||(gl?b.size||'':''),price:a.price||(gl?b.price||0:0),fixed:!!(b?.fixed&&!istL(e)),note:'',done:false,ord:++ord}];neu.set(k,o);ops.push(o);weg.push(['items/'+id,'del']);n++}
+  many(ops);if(n||schon)toast(n+' Artikel hinzugefügt'+(schon?', '+schon+' stand'+(schon>1?'en':'')+' schon da':''),n&&!vor.length?()=>many(weg):null);return n}
+const heute=()=>new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+function listForm(eid=''){
+  const pr=new Map;
+  sheet('liste',[eid],`<h2>${eid?'Artikel hinzufügen':'Neue Einkaufsliste'}</h2><div class="ein">${eid?'':`<label style="font-size:14px;font-weight:600">Name<input class="fi" id="ln" maxlength="80" placeholder="${esc(heute())}" autocomplete="off" style="margin:4px 0 12px;font-weight:400"></label>`}
+  <label for="lt" style="font-size:14px;font-weight:600">Was brauchst du?</label><textarea class="fi" id="lt" maxlength="8000" style="margin-top:4px" placeholder="2 Liter Milch, Brot, 500 g Hackfleisch und Bananen"></textarea>
+  <p id="lh" class="tip" hidden>Tippe auf das Mikrofon deiner Tastatur und sprich einfach los, zum Beispiel: „Zwei Liter Milch, Butter und sechs Eier“.</p>
+  <div class="wart" id="lw" hidden><p id="lwt"></p><div class="prog"><i id="lwp" style="width:0"></i></div></div>
+  <div class="act" id="lk"><button class="btn" type="button" id="ld">${MIK}Diktieren</button><label class="btn file" for="lc">${FOTO}Fotografieren<input type="file" id="lc" accept="image/*" capture="environment"></label><label class="btn file" for="lp">Aus Fotos wählen<input type="file" id="lp" accept="image/*" multiple></label></div>
+  <div class="vor" id="lv" aria-live="polite"></div></div>
+  <div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri" id="lgo"></button></div>`,()=>{
+    const L=lesen();if(!L.length){toast('Schreib, diktiere oder fotografiere zuerst etwas');$('lt').focus();return false}
+    if(eid)return void eintragen(eid,L);
+    const id=uid(),t=new Date;eintragen(id,L,[['events/'+id,'set',{typ:'liste',type:'Einkaufsliste',name:$('ln').value.trim()||heute(),date:`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`,adults:1,kids:0,days:1,note:'',at:Date.now()}]]);open(id,'buy');scrollTo(0,0)});
+  const feld=$('lt'),lesen=()=>sortieren.liste(feld.value,ALIAS).map(a=>{const p=pr.get(a.name.toLowerCase());return p?{...a,...p}:a});
+  const mal=()=>{const L=lesen().map(a=>{const b=known(a.name);return{...a,cat:(b&&catOf(b))||guess(a.name)}});
+    $('lv').innerHTML=byCat(L).map(([c,l])=>`<h3 style="--k:${FARBE[c]}">${esc(CATS[c])}</h3>`+l.map(a=>`<p>${a.qty!=null||a.unit?`<b>${esc(am(a.qty??1,a.unit||'Stück'))}</b> `:''}${esc(a.name)}${a.size?` <span class="st">${esc(a.size)}</span>`:''}</p>`).join('')).join('');
+    $('lgo').textContent=L.length?(eid?L.length+' Artikel hinzufügen':'Liste mit '+L.length+' Artikeln erstellen').replace('1 Artikeln','1 Artikel'):eid?'Hinzufügen':'Liste erstellen'};mal();feld.oninput=mal;
+  $('ld').onclick=()=>{$('lh').hidden=false;feld.focus();feld.setSelectionRange(feld.value.length,feld.value.length)};
+  const foto=async x=>{const F=[...x.target.files];x.target.value='';if(!F.length)return;const da=()=>feld.isConnected&&$('dlg').open;$('lk').hidden=true;$('lw').hidden=false;$('lgo').disabled=true;$('lwt').textContent='Texterkennung wird vorbereitet …';$('lwp').style.width=0;let n=0;
+    try{try{await teile()}catch{throw{netz:1}}
+      for(let i=0;i<F.length;i++){if(!da())return stopp();$('lwt').textContent=F.length>1?`Foto ${i+1} von ${F.length} wird gelesen …`:'Das Foto wird gelesen …';
+        const z=await lies(F[i],p=>{if($('lwp'))$('lwp').style.width=(i+p)/F.length*100+'%'});if(!da())return;
+        const b=zettel.lesen(z).artikel;let t;if(b.filter(a=>a.price).length>1){t=b.map(a=>{pr.set(a.name.toLowerCase(),{price:a.price,size:a.size,name:a.name,qty:a.qty,unit:a.unit});return a.name})}
+        else t=z.map(r=>r.map(c=>c.t.trim()).join(' ').trim()).filter(t=>/\p{L}{2}/u.test(t));
+        n+=t.length;if(t.length){feld.value=(feld.value.trim()?feld.value.trim()+'\n':'')+t.join('\n');mal()}}
+      stopp();toast(n?'Schau kurz drüber und verbessere, was falsch gelesen wurde':'Auf dem Foto war kein Text zu erkennen');
+    }catch(e){stopp();if(da())toast(e?.netz?'Die Texterkennung ist noch nicht auf dem Gerät. Öffne die App einmal mit Internet.':'Das Lesen hat nicht geklappt. Versuch es mit einem anderen Foto.')}
+    if(da()){$('lk').hidden=false;$('lw').hidden=true;$('lgo').disabled=false}};
+  $('lc').onchange=$('lp').onchange=foto;
+}
+function nameForm(id){const e=D.events.get(id);sheet('name',[id],`<h2>Liste bearbeiten</h2><div class="f"><label>Name<input id="f-ln" required maxlength="80" value="${esc(e.name)}"></label><label>Notiz<textarea id="f-lo" maxlength="500">${esc(e.note)}</textarea></label></div><div class="act"><button class="btn danger" type="button" id="ldel">Löschen</button><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Speichern</button></div>`,()=>{put('events/'+id,'up',{name:$('f-ln').value.trim()||e.name,note:$('f-lo').value.trim()})});$('ldel').onclick=()=>{$('dlg').close();delEvent(id)}}
+function kopie(von){const id=uid(),e=D.events.get(von),t=new Date,ops=[['events/'+id,'set',{...e,name:heute(),at:Date.now(),ord:null,total:null,split:null,date:`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`}]];
+  for(const {id:_,done,bought,left,short,...i} of its(von))ops.push(['items/'+uid(),'set',{...i,eid:id,done:false}]);many(ops);open(id,'buy');scrollTo(0,0);toast('Liste kopiert, alles wieder offen')}
 
 /* + in einer Abteilung: Schnellmenü mit bekannten und üblichen Artikeln */
 const UEBLICH={obst:'Äpfel|Bananen|Trauben|Zitronen|Kartoffeln|Zwiebeln|Knoblauch|Tomaten|Salatgurke|Paprika|Champignons|Blattsalat|Karotten',fleisch:'Kochschinken|Salami|Bacon|Bratwürste|Hackfleisch|Hähnchenbrust|Steaks|Schinkenwürfel|Aufschnitt',kuehl:'Butter|Raclette-Käse|Mozzarella|Milch|Sahne|Eier|Joghurt|Frischkäse|Kräuterquark|Schmand',tk:'Garnelen|Lachsfilet|Pommes|Pizza|Eiswürfel|Speiseeis|Gemüse|Beeren',brot:'Baguette|Semmeln|Brezen|Toastbrot|Bauernbrot|Kuchen|Mehl|Hefe',vorrat:'Ketchup|Senf|Mayonnaise|Grillsoße|Nudeln|Reis|Mais|Bohnen|Essiggurken|Öl|Essig|Salz|Pfeffer',snack:'Chips|Salzstangen|Erdnüsse|Schokolade|Gummibärchen|Kekse|Popcorn',drink:'Mineralwasser|Apfelsaft|Orangensaft|Cola|Limonade|Bier|Alkoholfreies Bier|Wein|Sekt|Kaffee',haus:'Servietten|Pappteller|Becher|Besteck|Müllbeutel|Alufolie|Küchenrolle|Kerzen|Luftballons|Grillkohle',sonst:'Eiswürfelbeutel|Geschenkpapier|Batterien|Feuerzeug|Pflaster'};
@@ -383,6 +424,7 @@ document.addEventListener('click',x=>{
 });
 $('edEv').onclick=()=>{edit=!edit;render()};
 $('back').onclick=()=>open('');
+$('newLi').onclick=()=>listForm();$('viele').onclick=()=>listForm(shown);
 $('newEv').onclick=()=>eventForm('');
 $('editEv').onclick=()=>eventForm(shown);
 $('hide').onclick=()=>{hide=!hide;try{localStorage.setItem('fest-hide',hide?'1':'0')}catch{}render()};
@@ -391,7 +433,7 @@ function saveZu(){try{localStorage.setItem('fest-zu',JSON.stringify([...zu]))}ca
 $('fold').onclick=()=>{const c=byCat(its(shown)).map(x=>shown+x[0]),all=c.every(k=>zu.has(k));c.forEach(k=>all?zu.delete(k):zu.add(k));saveZu()};
 $('steps').addEventListener('change',x=>{const k=x.target.dataset.n,e=ev();let v=Math.min(999,Math.round(num(x.target.value)));if(k==='days'||(k==='adults'&&!e.kids))v=Math.max(1,v);x.target.value=v;put('events/'+e.id,'up',{[k]:v})});
 $('copy').onclick=async()=>{const e=ev(),L=its(e.id).filter(i=>!got(i,e));
-  const t=e.name+' ('+people(e)+')\n'+byCat(L).map(([c,a])=>'\n'+CATS[c]+'\n'+a.map(i=>'- '+am(i.done?+(need(i,e)-i.bought).toFixed(3):need(i,e),i.unit)+' '+i.name+(i.size?' ('+i.size+')':'')+(i.note?' – '+i.note:'')).join('\n')).join('\n');
+  const t=e.name+(istL(e)?'':' ('+people(e)+')')+'\n'+byCat(L).map(([c,a])=>'\n'+CATS[c]+'\n'+a.map(i=>'- '+am(i.done?+(need(i,e)-i.bought).toFixed(3):need(i,e),i.unit)+' '+i.name+(i.size?' ('+i.size+')':'')+(i.note?' – '+i.note:'')).join('\n')).join('\n');
   try{await navigator.clipboard.writeText(t);toast(L.length+' offene Artikel kopiert')}catch{toast('Kopieren wurde vom Browser blockiert')}};
 $('cmf').onsubmit=x=>{x.preventDefault();const t=$('cm').value.trim();if(!t)return;$('cm').value='';put('comments/'+uid(),'set',{eid:shown,text:t,at:Date.now()})};
 
@@ -399,16 +441,18 @@ function parse(s){s=s.trim();let m=s.match(/^(\d+(?:[.,]\d+)?)\s*([a-zäöüß×
   if(!m||!num(m[1]))return{name:s,qty:null,unit:''};const u=ALIAS[(m[2]||'').toLowerCase().replace('×','x')];
   return{qty:num(m[1]),unit:u||'',name:(u||!m[2]?'':m[2]+' ')+m[3]}}
 const known=n=>[...D.items.values()].filter(i=>i.name.toLowerCase()===n.toLowerCase()).pop();
-const guess=n=>{n=n.toLowerCase();for(const c in KEY)if(KEY[c].test(n))return c;return'sonst'};
+// Abteilung: erst was du selbst umsortiert hast, dann eigene Abteilungen, dann das Wörterbuch
+function guess(n){const k=n.trim().toLowerCase(),g=D.settings.get('app')?.gelernt?.[k];if(g&&g in CATS)return g;const w=eigene().find(c=>c.name.length>3&&k.split(/[\s-]+/).some(t=>t.startsWith(c.name.toLowerCase())));return w?w.id:sortieren.gruppe(n)}
+const lerne=(n,c)=>{const s=D.settings.get('app')||{},k=n.trim().toLowerCase();if(guess(n)===c)return[];const g=Object.entries(s.gelernt||{}).filter(x=>x[0]!==k).slice(-499);return[['settings/app','set',{...s,gelernt:Object.fromEntries([...g,[k,c]])}]]};
 function addItem(s,cat){
   const p=parse(s);if(!p.name)return;const e=ev(),k=known(p.name),dup=its(e.id).find(i=>i.name.toLowerCase()===p.name.toLowerCase());
   $('qa').value='';sug();if(dup){toast('Steht schon auf der Liste');if(!cat)itemForm(dup.id);return}
-  const id=uid(),same=k&&(!p.unit||p.unit===k.unit),use=p.qty==null&&k;
-  put('items/'+id,'set',{eid:e.id,name:k?.name||p.name,cat:cat||k?.cat||guess(p.name),qty:use?k.qty:p.qty??1,base:use?k.base:portions(e),unit:p.unit||k?.unit||'Stück',size:same?k.size||'':'',price:same?k.price||0:0,fixed:!!k?.fixed,note:'',done:false,ord:Date.now()});
+  const id=uid(),same=k&&(!p.unit||p.unit===k.unit),use=p.qty==null&&k&&!istL(e)&&!istL(D.events.get(k.eid));
+  put('items/'+id,'set',{eid:e.id,name:k?.name||p.name,cat:cat||(k&&catOf(k))||guess(p.name),qty:use?k.qty:p.qty??1,base:use?k.base:portions(e),unit:p.unit||k?.unit||'Stück',size:same?k.size||'':'',price:same?k.price||0:0,fixed:!!k?.fixed,note:'',done:false,ord:Date.now()});
   if(!cat)toast('Hinzugefügt: '+(k?.name||p.name),()=>put('items/'+id,'del'));
   return{id,name:k?.name||p.name};
 }
-$('qf').onsubmit=x=>{x.preventDefault();addItem($('qa').value)};
+$('qf').onsubmit=x=>{x.preventDefault();const t=$('qa').value,L=sortieren.liste(t,ALIAS);if(L.length>1){$('qa').value='';sug();eintragen(shown,L)}else addItem(t)};
 function sug(){const p=parse($('qa').value),q=p.name.toLowerCase();let o=[];if(q.length>1){const have=new Set(its(shown).map(i=>i.name.toLowerCase()));o=[...new Set([...D.items.values()].map(i=>i.name))].filter(n=>n.toLowerCase().includes(q)&&!have.has(n.toLowerCase())).slice(0,6)}
   $('sug').innerHTML=o.map(n=>`<button type="button" data-sug="${esc((p.qty!=null?nf(p.qty)+' '+(p.unit||'')+' ':'').replace('  ',' ')+n)}">${esc(n)}</button>`).join('')}
 $('qa').oninput=sug;
@@ -430,18 +474,19 @@ function itemForm(id){
   <label>Kommentar<textarea id="f-note" maxlength="1000" placeholder="Zum Beispiel: nur die milde Sorte">${esc(i.note)}</textarea></label>
   <label class="h">Abteilung<select id="f-cat">${opt(CATS,i.cat)}</select></label>
   <label class="h">Preis je Einheit in €<input id="f-price" inputmode="decimal" value="${pr}"></label>
-  <label class="c"><input type="checkbox" id="f-scale" ${i.fixed?'':'checked'}><span>Menge an Personenzahl anpassen<small>Die Menge oben gilt für ${esc(people(e))}.</small></span></label></div>
+  <label class="c" ${istL(e)?'hidden':''}><input type="checkbox" id="f-scale" ${i.fixed?'':'checked'}><span>Menge an Personenzahl anpassen<small>Die Menge oben gilt für ${esc(people(e))}.</small></span></label></div>
   <div class="act"><button class="btn danger" type="button" id="fdel">Löschen</button><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri">Speichern</button></div>`,()=>{
     const q=num($('f-qty').value),name=$('f-name').value.trim();if(!name)return false;if(!q){$('f-qty').focus();toast('Gib eine Menge über 0 ein');return false}
     const u=$('f-unit').value,fixed=!$('f-scale').checked,o={name,unit:u,size:$('f-size').value.trim(),note:$('f-note').value.trim(),cat:$('f-cat').value,fixed};
     if($('f-price').value!==pr)o.price=num($('f-price').value);
     if($('f-qty').value!==nf(n)||u!==i.unit||fixed!==!!i.fixed){o.qty=q;o.base=portions(e);if(i.done)o.bought=q}
-    put('items/'+id,'up',o)});
+    many([['items/'+id,'up',o],...(o.cat!==i.cat?lerne(name,o.cat):[])])});
   $('fimg').onclick=()=>imgAsk($('f-name').value.trim()||i.name);
   $('fdel').onclick=()=>{$('dlg').close();delItem(id)};
 }
 function eventForm(id,from){
-  const wahl=new Set,e=id?D.events.get(id):null,src=from&&D.events.get(from),pad=n=>String(n).padStart(2,'0'),t=new Date,evs=evList().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  if(id&&istL(D.events.get(id)))return nameForm(id);if(from&&istL(D.events.get(from)))return kopie(from);
+  const wahl=new Set,e=id?D.events.get(id):null,src=from&&D.events.get(from),pad=n=>String(n).padStart(2,'0'),t=new Date,evs=evList().filter(x=>!istL(x)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const y=o=>o.name+(day(o.date)&&!String(o.name).includes(day(o.date).getFullYear())?' '+day(o.date).getFullYear():'');
   const v=e||{name:'',type:src?.type||'Geburtstag',adults:src?.adults??10,kids:src?.kids||0,days:src?.days||1,date:`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`,note:''};
   sheet('event',[id,from],`<h2>${e?'Fest bearbeiten':'Neues Fest planen'}</h2><div class="f">
@@ -470,7 +515,7 @@ function eventForm(id,from){
 }
 
 /* Start */
-const VERSION=3;$('ver').textContent='Version '+VERSION;
+const VERSION=4;$('ver').textContent='Version '+VERSION;
 (async()=>{
   D=Object.fromEntries(COL.map(c=>[c,new Map]));
   try{const o=await speicher.lesen();for(const k in o){const [c,i]=k.split('/');D[c]?.set(i,o[k])}}

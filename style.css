@@ -135,7 +135,10 @@ body{padding-top:env(safe-area-inset-top,0px)}
 .row .amt{display:flex;align-items:center;max-width:none;text-align:center;font-size:13px}.row .amt>span{min-width:44px;max-width:72px}.done .amt>span{padding-right:14px}
 .evw{border-bottom:1px solid var(--line)}.evw .ev{border:0;flex:1}.evw .g{margin:0 -8px 0 0}
 .edit .ac{position:static;visibility:visible;gap:8px;padding:0 0 12px}.edit .ac button{border-radius:10px;padding:0 12px}.edit .evw.sel .ac{display:flex}
-.hz{display:flex;gap:8px}.hz .pri{flex:1}.hz .btn{padding:0 14px}#edEv[aria-pressed=true]{background:var(--cloth);color:#fff}
+.hz{display:flex;gap:8px}.hz .pri{flex:1}.hz .btn{padding:0 14px}#edEv{display:block;margin:4px 0 -8px auto}#edEv[hidden]{display:none}.hz .btn{flex:1}
+.ev .day svg{width:26px}.liste #plates,.liste #steps,.liste #tab-rest{display:none}
+.ein textarea{min-height:132px!important}.ein .act .btn{display:flex;gap:8px;align-items:center;justify-content:center}.ein .act svg{width:20px;flex:none}
+.vor{margin-top:14px}.vor h3{font-size:15px;font-weight:600;background:var(--k);color:#111a45;border-radius:8px;padding:5px 10px;margin:10px 0 2px}.vor p{padding:3px 10px}.vor p b{font-weight:600}.vor .st{color:var(--soft)}
 .leer{padding:10px 2px;color:var(--soft);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.zu .leer,.catdrag .leer{display:none}
 .tip{font-size:14px;color:var(--soft);padding-top:4px}
 .kw{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;grid-column:span 6}
