@@ -105,8 +105,17 @@ dialog form{padding:20px 18px}dialog h2{font-size:26px;margin-bottom:14px}
  .cloth,.pane,#tabs,#add{padding-left:32px;padding-right:32px}#back{display:none}
 }
 
-/* Kirsche: klein und zurückhaltend neben dem Namen */
-.kirsche{width:.5em;height:.5em;margin-left:.22em;opacity:.8;vertical-align:.32em}
+/* Logo und die zwei Bereiche */
+.logo{width:46px;height:46px;flex:none;--wagen:var(--ink)}
+.art{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--field);margin-bottom:14px}
+.art button{min-height:48px;border-radius:12px;font-weight:600;color:var(--soft);display:flex;align-items:center;justify-content:center;gap:8px}
+.art small{font-size:14px;font-weight:600;opacity:.8}
+.art [aria-selected=true]{background:var(--cloth);color:#fff}
+.hz[hidden]{display:none}.hz .btn.mk,#qf .mk{flex:none;width:52px;padding:0;display:grid;place-items:center}.mk svg{width:24px}
+.liste .cloth{background:var(--field);color:var(--ink)}.liste .cloth :focus-visible{outline-color:var(--link)}
+#ld[aria-pressed=true]{background:#c2281f;color:#fff;box-shadow:0 0 0 calc(var(--laut,0)*9px) #c2281f55}
+.hoer{margin-top:10px;font-size:15px}.hoer .btn{margin-top:10px}
+#lt[readonly]{border-color:#c2281f}
 body{padding-top:env(safe-area-inset-top,0px)}
 /* Abteilungen mit Bild */
 .sec{margin-top:14px}

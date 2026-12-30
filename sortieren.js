@@ -72,5 +72,25 @@ function liste(text,ALIAS){ // -> [{name, qty|null, unit, size}]
   for(const a of aus){let n=a.w.join(' ').replace(/^[^\p{L}\d]+|[\s.,:;\-–]+$/gu,'');if(!/\p{L}{2}/u.test(n))continue;n=n[0].toUpperCase()+n.slice(1);if(n.length>120)n=n.slice(0,120);
     const k=n.toLowerCase()+'|'+(a.unit||''),v=E.get(k);if(v)v.qty=(v.qty??1)+(a.qty??1);else E.set(k,{name:n,qty:a.qty,unit:a.unit||'',size:a.size||''})}
   return[...E.values()]}
-return{gruppe,liste};
+
+/* Hörfehler im Diktat verbessern: unbekannte Wörter mit ähnlich klingenden Lebensmitteln vergleichen. Getipptes bleibt unverändert. */
+const MEHR='toastbrot bauernbrot vollkornbrot roggenbrot weißbrot körnerbrot rinderfilet schweinefilet hähnchenfilet lachsfilet rinderhack putenschnitzel kochschinken rohschinken schinkenwürfel vanilleeis schokoladeneis erdbeereis raclettekäse reibekäse ziegenkäse schafskäse hirtenkäse schnittkäse tiefkühlpizza tiefkühlgemüse apfelsaft orangensaft traubensaft kirschsaft multivitaminsaft tomatensaft apfelschorle naturjoghurt erdbeerjoghurt käsekuchen apfelkuchen kräuterbutter kräuterquark tomatensoße grillsoße chilisoße bratensoße tomatensuppe kartoffelsalat nudelsalat krautsalat wurstsalat gurkensalat mandarinen paprikachips kinderschokolade milchschokolade schlagsahne kinderpunsch eisbergsalat dosentomaten dosenmais bandnudeln lasagne eierlikör leberkäse feuchttücher kaffeefilter kaffeesahne kondensmilch erdbeermarmelade ahornsirup sonnenblumenöl rapsöl balsamico weinessig currywurst fischstäbchen kartoffelpüree maultaschen sojasprossen putenwurst roggenmehl weizenmehl dinkelmehl butterkekse eiernudeln suppennudeln milka persil hafermilch hühnerbrust hackbällchen kirschtomaten geburtstagskarte klebeband schrauben nägel traubenzucker fruchtsaft fruchtjoghurt salzbutter süßrahmbutter laugenbrezeln vollmilch frischmilch grillwürste'.split(' ');
+const EINH='kilo|liter|gramm|pfund|dosen?|flaschen?|packung(?:en)?|beutel|tafeln?|kisten?|kasten|stück|gläser|glas|becher|bund|netz|scheiben';
+const klang=t=>t.toLowerCase().replace(/ß/g,'s').replace(/t?sch|tch/g,'8').replace(/sh/g,'8').replace(/ch/g,'x').replace(/ck/g,'k').replace(/ph/g,'f').replace(/th|dt/g,'t').replace(/qu/g,'kw').replace(/tz/g,'z').replace(/c/g,'k').replace(/ä/g,'e').replace(/ö/g,'o').replace(/[üy]/g,'u').replace(/ie/g,'i').replace(/v/g,'f').replace(/ai/g,'ei').replace(/([aeiou])h/g,'$1').replace(/d/g,'t').replace(/b/g,'p').replace(/g/g,'k').replace(/(.)\1+/g,'$1');
+function abstand(a,b,max){if(Math.abs(a.length-b.length)>max)return 99;let v=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const n=[i];let m=i;for(let j=1;j<=b.length;j++){n[j]=Math.min(v[j]+1,n[j-1]+1,v[j-1]+(a[i-1]!==b[j-1]));if(n[j]<m)m=n[j]}if(m>max)return 99;v=n}return v[b.length]}
+function diktat(text,eigene=[]){
+  const V=new Map;for(const w of[...L.keys(),...MEHR,...eigene.flatMap(n=>norm(n).split(' '))])if(w.length>3&&!w.includes('-')&&!V.has(w))V.set(w,klang(w));
+  const da=w=>w.length<4||V.has(w)||L.has(w)||STAMM(w).some(s=>s.length>2&&V.has(s))||Object.hasOwn(ZW,w)||FUELL.test(w)||EWORT.test(w)||new RegExp('^('+EINH+')$').test(w)||/^(und|sowie|plus|komma|mal|mit|ohne|für|oder|dazu|rote|bete|creme|fraiche|scheibe|großer?|kleiner?|vom|zum|halbe[sn]?)$/.test(w);
+  const suche=(w,enger)=>{const g=(w.length<5?0:w.length<7?1:w.length<11?2:3)-enger-(wort(w)?.voll&&w.length>9?1:0);if(g<0)return'';const k=klang(w);let b='',bd=99;for(const [v,kv] of V){if(v.length<5&&g>0&&kv!==k)continue;const d=abstand(k,kv,g);if(d>g||d&&(w.length<10&&k[0]!==kv[0]||w.includes(v)))continue;const s=d+abstand(w,v,9)/100;if(s<bd){bd=s;b=v}}return b};
+  const gross=w=>w[0].toUpperCase()+w.slice(1),T=String(text).split(/(\s+)/),aus=[];
+  for(let i=0;i<T.length;i++){const m=T[i].match(/^(\p{L}+)([.,!?;:]*)$/u);if(!m){aus.push(T[i]);continue}
+    const w=m[1].toLowerCase(),n=T[i+2]?.match(/^(\p{L}+)([.,!?;:]*)$/u),w2=n?.[1].toLowerCase();
+    if(w2&&!m[2]&&(!da(w)||!da(w2)||w==='oli')&&w.length>2&&w2.length>2&&!Object.hasOwn(ZW,w)&&!/^(und|von|ein|der|die|das)$/.test(w)&&w2!=='und'){const z=suche(w+w2,w.length>3&&da(w)||w2.length>3&&da(w2)?1:0);if(z&&!V.has(w)){aus.push(gross(z)+n[2]);i+=2;continue}}
+    if(da(w)){aus.push(T[i]);continue}
+    const e=w.match(new RegExp('^('+EINH+')(\\p{L}{4,})$','u'))||(/^(ein|eine|halbes|zwei|drei|vier)$/i.test(T[i-2]||'')&&w.match(/^(p?f[uol]+n?[dt])(\p{L}{4,})$/u));
+    if(e&&V.has(e[2])){aus.push((/^p?f[uol]+n?[dt]$/.test(e[1])?'Pfund':gross(e[1]))+' '+gross(e[2])+m[2]);continue}
+    const zw=w.match(/^(äpfel|mehl|nudeln?|käse|zucker)(zucker|birnen|reis|joghurt|butter|milch|eier|bananen|hefe|salz|backpulver)$/);if(zw){aus.push(gross(zw[1])+', '+gross(zw[2])+m[2]);continue}
+    const b=suche(w,0);aus.push(b?gross(b)+m[2]:T[i])}
+  return aus.join('')}
+return{gruppe,liste,diktat};
 })();

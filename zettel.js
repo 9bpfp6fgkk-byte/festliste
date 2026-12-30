@@ -4,7 +4,7 @@ window.zettel=(()=>{
 const U={PA:'Packung',PK:'Packung',GS:'Packung',SC:'Packung',KT:'Packung',BX:'Packung',ST:'Stück',SK:'Stück',BT:'Beutel',FT:'Schale',NZ:'Netz',DS:'Dose',FL:'Flasche',TF:'Tafel',GL:'Glas',KG:'kg',KI:'Kasten',BD:'Bund'};
 const VOR={WU:'fleisch',FF:'fleisch',FD:'kuehl',TK:'tk',SW:'snack',NM:'vorrat',KO:'vorrat',GT:'drink',WS:'drink'};
 const ENDE=/^\W*(s\s?u\s?m\s?m\s?e|zu\s?zahlen|gesamt|total|endbetrag|rechnungsbetrag|zahlbetrag|betrag\b|geg(eben|\.)|bar\b|ec\b|girocard|kartenzahl|visa|mastercard|r(ü|ue|u)ckgeld)/i;
-const WEG=/pfand|leergut|einweg|mehrweg|rabatt|coupon|nachlass|nachlaß|gutschein|treue|payback|bonus|preisvorteil|aktion\b|ersparnis|storno|zwischensumme|^\W*(eur|preis|tel|ust|uid|datum|bon|kasse|markt|filiale|steuer|mwst|netto|brutto|posten|artikel|handeingabe)\b/i;
+const WEG=/pfand|übertrag|leergut|einweg|mehrweg|rabatt|coupon|nachlass|nachlaß|gutschein|treue|payback|bonus|preisvorteil|aktion\b|ersparnis|storno|zwischensumme|^\W*(eur|preis|tel|ust|uid|datum|bon|kasse|markt|filiale|steuer|mwst|netto|brutto|posten|artikel|handeingabe)\b/i;
 const zahl=s=>parseFloat(s.replace(/\s/g,'').replace(/\.(?=\d{3}[.,])/g,'').replace(',','.'));
 const GELD=/(-?\s?\d{1,4}\s?[.,]\s?\d{2})(-)?\s*(?:€|EUR)?\s*[A-Z0-9*]{0,2}\s*[*€]?$/i;
 const UML=[[/fruecht/gi,'frücht'],[/wuerf/gi,'würf'],[/wuerz/gi,'würz'],[/wuerst/gi,'würst'],[/kaese/gi,'käse'],[/haehn/gi,'hähn'],[/huehn/gi,'hühn'],[/broet/gi,'bröt'],[/moehr/gi,'möhr'],[/aepfel/gi,'äpfel'],[/suess/gi,'süß'],[/nuess/gi,'nüss'],[/kuehl/gi,'kühl'],[/gemuese/gi,'gemüse'],[/muesli/gi,'müsli'],[/gruen/gi,'grün'],[/kraeut/gi,'kräut'],[/roest/gi,'röst'],[/tueb/gi,'tüb'],[/buern/gi,'bürn'],[/oel\b/gi,'öl'],[/truebe?\b/gi,'trüb'],[/faersen/gi,'färsen'],[/kuehne/gi,'kühne'],[/baer\b/gi,'bär'],[/straehl/gi,'strähl'],[/spiess/gi,'spieß'],[/eiswuerf/gi,'eiswürf'],[/knoedel/gi,'knödel'],[/spuel/gi,'spül'],[/muell/gi,'müll']];
@@ -33,6 +33,23 @@ function rechnung(Z){
     out.push({roh,name:huebsch(name),qty:q,unit,size:unit==='kg'?'':gr,price:pr,cat:cat||(obst?'obst':'')})}
   return{artikel:out,summe,netto:true};
 }
+// Rechnung mit Spalten: Pos | Artikelnr Bezeichnung | Menge Einheit | Ko. | Einzelpreis € | Netto € | Steuerkennzeichen
+const SPALTEN=/^(.*?)(?:\s{2,}\d)?\s+(\d{1,4}(?:[.,]\d{1,3})?)\s*(kg|st|stk|koa|kt|pa|fl|ka|ki)\s+(?:([a-z][a-z0-9])\s+)?(\d[\d.]*,\d{2,3})\s*€?\s*(\/\s?kg)?\s+(\d[\d.]*,\d{2})\s*€?(?:\s+([12]))?\s*$/i;
+const zeile=r=>r.map(c=>c.t.trim()).join('  ').trim();
+function spalten(Z){
+  const out=[];let summe=null,davor='';
+  for(const r of Z){const t=zeile(r),z=t.match(/(?:zahlart|gesamtbetrag|zu zahlen).*?(\d[\d.]*,\d{2})\s*€?\s*$/i);if(z)summe=zahl(z[1]);
+    const m=('  '+t).match(SPALTEN);if(!m){davor=/^\W*\d{1,3}\s{2,}.*\p{L}{3}/u.test(t)&&!/€/.test(t)?t.replace(/\s{2,}\d$/,''):'';continue}
+    let kopf=/\p{L}{3}/u.test(m[1])?m[1]:davor;davor='';if(!kopf||/pfand|leergut/i.test(kopf))continue;
+    kopf=kopf.replace(/^\W*(?:pos\.?\s+)?(?:\d{1,3}\s{2,})?(?:\d{5,10}\w?\s+)?/i,'').replace(/[º°]/g,'').replace(/\s+\d$/,'').trim();if(!/\p{L}{3}/u.test(kopf))continue;
+    const pr=zahl(m[5]),ges=zahl(m[7]),kg=/kg/i.test(m[3])||!!m[6];let q=zahl(m[2]);if(!pr)continue;if(Math.abs(q*pr-ges)>.03)q=kg?+(ges/pr).toFixed(3):ganz(ges/pr);
+    const vor=kopf.match(/^(WU|FF|FD|TK|SW|NM|KO|GT|WS)\s/)?.[1];let name=vor?kopf.slice(3):kopf,cat=VOR[vor]||'',gr='',unit=kg?'kg':/koa|kt/i.test(m[3])?'Packung':'Stück';
+    const g=name.match(/\s(BT|FT|GS|PA|NZ|FP|KT|DS|FL|GL|KF)$/i);if(g){name=name.slice(0,g.index);if(!kg)unit={FP:'Packung',KF:'Packung'}[g[1].toUpperCase()]||U[g[1].toUpperCase()]||unit}
+    const roh=name;name=name.replace(/\b[Il1]{1,2}(?=\d{3}\s?g\b)/g,' ').replace(/(\p{L})(\d+(?:[.,]\d+)?\s?(?:kg|g|ml|l)\b)/giu,'$1 $2').replace(/\s?ca\.?\s?(?=\d)/i,' ');
+    [name,gr]=groesse(name);if(!vor){cat='obst';name=name.replace(/\b(GQ-?BY(DE)?|(DE|ES|IT|FR|ZA|TN|MA|NA|PE|CR|PL|NL)?\s?I{1,3}|[A-Z]{2}|TNI|NAI|MAI|\d)\b/g,x=>/^(SL|KG)$/.test(x)?x:' ').replace(/(\p{Ll})(DE|ES|IT|FR)$/u,'$1')}
+    out.push({roh,name:huebsch(name),qty:q,unit,size:kg?'':gr,price:pr,cat,mwst:m[8]?(m[8]==='2'?19:7):0})}
+  return{artikel:out,summe,netto:true};
+}
 function bon(Z){
   const out=[];let summe=null,offen=null,letzte='';
   for(const r of Z){let t=r.map(c=>c.t.trim()).join('  ').trim();if(!t)continue;
@@ -58,7 +75,7 @@ function bon(Z){
     out.push({roh,name,qty:n,unit:kg?'kg':'Stück',size:kg?'':gr,price:p,cat:'',ges,fest})}
   return{artikel:out.map(({ges,fest,...o})=>o),summe,netto:false};
 }
-function lesen(Z){const n=Z.filter(r=>/^\W*\d{5,10}\s/.test(r.map(c=>c.t).join('  '))&&(r.map(c=>c.t).join('  ').match(/\d[.,]\d{2}/g)||[]).length>1).length;return n>2?rechnung(Z):bon(Z)}
+function lesen(Z){if(Z.filter(r=>{const t=zeile(r);return SPALTEN.test(t)&&/€/.test(t)&&/\d,\d{3}\s*€/.test(t)}).length>1)return spalten(Z);const n=Z.filter(r=>/^\W*\d{5,10}\s/.test(r.map(c=>c.t).join('  '))&&(r.map(c=>c.t).join('  ').match(/\d[.,]\d{2}/g)||[]).length>1).length;return n>2?rechnung(Z):bon(Z)}
 function text(s){ // eingefügter Text; Apple kopiert Namen und Preise manchmal getrennt untereinander
   const L=s.split(/\r?\n/).map(l=>l.trim()).filter(Boolean),r=lesen(L.map(t=>[{x:0,t:t.replace(/\t/g,'  ')}]));if(r.artikel.length>1)return r;
   const nurGeld=/^-?\d{1,4}[.,]\d{2}\s*(€|EUR)?\s*[A-Z*]{0,2}$/i,N=[],G=[];for(const l of L){if(ENDE.test(l)&&N.length)break;if(nurGeld.test(l))G.push(l);else if(/\p{L}{3}/u.test(l)&&!WEG.test(l)&&!/\d{5,}|www|:/.test(l))N.push(l)}

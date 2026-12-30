@@ -1,6 +1,7 @@
-Festliste: Offline-App ohne Bauschritt. Alles liegt im Zweig gh-pages und wird von dort als Webseite veröffentlicht.
+Einkaufsliste (früher Festliste; Adresse, Datenbank und Speichernamen heißen aus Rücksicht auf vorhandene Daten weiter "festliste"): Offline-App ohne Bauschritt. Alles liegt im Zweig gh-pages und wird von dort als Webseite veröffentlicht.
 Bei jeder Änderung die Nummer in sw.js und VERSION in app.js erhöhen, sonst zeigen iPad und iPhone die alte Version. Neue Dateien in sw.js in die Liste F eintragen.
 Feste, Listen und Kassenzettel liegen nur auf dem Gerät (IndexedDB "festliste"). Keine echten Listen oder Belege hier ablegen.
 Bilder der Abteilungen: Fluent Emoji von Microsoft, MIT-Lizenz (BILDER-LIZENZ.txt).
 Kassenzettel lesen: lesen.js (Worker) mit PaddleOCR PP-OCRv5 mobile (det, latin rec, Apache-2.0, ONNX aus github.com/GreatV/oar-ocr v0.3.0) und onnxruntime-web 1.31 (MIT). zettel.js macht aus den Zeilen Artikel.
 sortieren.js: Wörterbuch für die Abteilungen und Zerlegen von geschriebenem, diktiertem oder fotografiertem Text in Artikel.
+Diktieren: mikro.js (Ton aufnehmen) und hoeren.js (Worker) mit Kroko ASR Deutsch von Banafo, CC BY-SA 4.0 (https://huggingface.co/Banafo/Kroko-ASR, https://creativecommons.org/licenses/by-sa/4.0/), unverändert übernommen als ONNX aus github.com/k2-fsa/sherpa-onnx (sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06), nur umbenannt in hoeren-*.
