@@ -147,6 +147,13 @@ body{padding-top:env(safe-area-inset-top,0px)}
 #view{width:100%;height:100dvh;max-height:none;max-width:none;border-radius:0;background:#070c26;margin:0;overflow:hidden}
 #view div{height:100%;overflow:auto;display:flex}#view img{margin:auto;max-width:100%;max-height:100%}#view img.gr{max-width:none;max-height:none;width:240%}
 #vx{position:absolute;z-index:1;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:48px;height:48px;border-radius:50%;background:#fff;color:#111a45;font-size:28px}
+/* Kassenzettel einlesen */
+.wart{padding:8px 0 4px}.wart .prog{height:12px;border-radius:6px}.wart .prog i{background:var(--link)}
+.les{border-bottom:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:34px 1fr 1.25fr 1fr;gap:6px}
+.les input[type=checkbox]{width:24px;height:24px;margin:11px 0 0;accent-color:#1f3fd6}
+.les input:not([type=checkbox]),.les select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:6px 10px}
+.les .nm{grid-column:2/5;font-weight:600}.les .q{grid-column:2}.les small{grid-column:2/5;color:var(--soft);font-size:14px}
+.les.aus>:not([type=checkbox]){opacity:.45}
 #sich{margin-top:36px;color:var(--soft);font-size:14px}#sich h2{color:var(--ink)}#sich .btn{color:var(--ink);font-size:15px}#sich>small{display:block;margin-top:16px}
 #sync{position:sticky;top:0;z-index:5}
 dialog p{max-width:60ch}

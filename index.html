@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; worker-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Festliste</title>
@@ -38,7 +38,7 @@
   <section class="pane" id="p-buy" hidden><div class="in">
    <div class="sum"><b id="cnt"></b><span id="cost"></span></div>
    <div class="prog"><i id="pg"></i></div>
-   <div class="tools"><input class="fi" id="find" type="search" placeholder="In der Liste suchen" aria-label="In der Liste suchen" autocomplete="off"><button class="txt" id="hide"></button><button class="txt" id="fold"></button></div>
+   <div class="tools"><input class="fi" id="find" type="search" placeholder="In der Liste suchen" aria-label="In der Liste suchen" autocomplete="off"><button class="txt" id="hide"></button><button class="txt" id="fold"></button><button class="txt" id="scan">Aus Kassenzettel füllen</button></div>
    <div id="list"></div>
   </div></section>
   <section class="pane" id="p-cost" hidden><div class="in">
@@ -60,6 +60,7 @@
 <dialog id="view" aria-label="Kassenzettel"><button id="vx" aria-label="Schließen">×</button><div><img id="vi" alt="Foto des Kassenzettels"></div></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden>Rückgängig</button></div>
 <script src="speicher.js"></script>
+<script src="zettel.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
