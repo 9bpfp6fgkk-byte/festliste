@@ -60,7 +60,7 @@ const AB='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-widt
 // eigene Abteilungen (settings/app.eigene) zu den festen dazunehmen
 const eigene=()=>(D.settings.get('app')?.eigene||[]).filter(k=>/^x[a-z0-9]+$/.test(k?.id)&&k.name);
 function syncCats(){const E=eigene();for(const c in CATS)if(c[0]==='x'&&!E.some(k=>k.id===c))delete CATS[c];for(const k of E){const b=FEST.includes(k.bild)?k.bild:'sonst';CATS[k.id]=String(k.name);FARBE[k.id]=FARBE[b];BILD[k.id]=b}}
-const KORB='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18l-2 9.5H5zM8 10l3-6M16 10l-3-6M9.5 13.5v3M14.5 13.5v3"/></svg>',MIK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0V6A2.5 2.5 0 0 1 12 3.5zM6 11a6 6 0 0 0 12 0M12 17v3.5"/></svg>',FOTO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const KORB='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18l-2 9.5H5zM8 10l3-6M16 10l-3-6M9.5 13.5v3M14.5 13.5v3"/></svg>',FOTO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const GR='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h12M3 9h12M3 12.5h12"/></svg>';
 const isZu=c=>zu.has(shown+c)&&!(tab==='buy'&&$('find').value.trim());
 const kat=(c,t,grab)=>`<h2 class="kat" style="--k:${FARBE[c]}"><button class="z" id="z-${c}" data-zu="${c}" aria-expanded="${!isZu(c)}"><i class="pf"></i><span>${esc(CATS[c])}<small>${t}</small></span><i class="b" style="background-image:url(${BILD[c]}.webp)"></i></button>${grab?`<button class="pl" id="pl-${c}" data-pl="${c}" aria-label="Artikel bei ${esc(CATS[c])} hinzufügen">${PLUS}</button><button class="g" id="gc-${c}" data-gc="${c}" aria-label="Abteilung ${esc(CATS[c])} verschieben">${GR}</button>`:''}</h2>`;
@@ -356,38 +356,15 @@ function eintragen(eid,L,vor=[]){ // L: [{name,qty,unit,size,price}] -> Artikel 
     const b=known(a.name),id=uid(),gl=b&&(!a.unit||a.unit===b.unit),use=a.qty==null&&b&&!istL(e)&&!istL(D.events.get(b.eid)),o=['items/'+id,'set',{eid,name:b?.name||a.name,cat:(b&&catOf(b))||a.cat||guess(a.name),qty:use?b.qty:a.qty??1,base:use?b.base:portions(e),unit:a.unit||b?.unit||'Stück',size:a.size||(gl?b.size||'':''),price:a.price||(gl?b.price||0:0),fixed:!!(b?.fixed&&!istL(e)),note:'',done:false,ord:++ord}];neu.set(k,o);ops.push(o);weg.push(['items/'+id,'del']);n++}
   many(ops);if(n||schon)toast(n+' Artikel hinzugefügt'+(schon?', '+schon+' stand'+(schon>1?'en':'')+' schon da':''),n&&!vor.length?()=>many(weg):null);return n}
 const heute=()=>new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
-/* Diktieren: Mikrofon -> mikro.js -> hoeren.js (Spracherkennung auf dem Gerät) -> sortieren.diktat (Hörfehler) */
-const OHREN=['hoeren-zeichen.txt','hoeren-dec.onnx','hoeren-join.onnx','hoeren-enc.onnx'],OLAGER='festliste-hoeren-1',OGR=71051469;
-let ohr=null,diktat=null,ohrOk=false;ohrDa0();function ohrDa0(){setTimeout(()=>ohrDa().then(d=>ohrOk=d,()=>{}),300)}
-const ohrDa=async()=>{if(!self.caches)return true;const c=await caches.open(OLAGER);for(const f of OHREN)if(!await c.match(f))return false;return true};
-async function ohrLaden(p){try{await teile();const c=await caches.open(OLAGER);let n=0;for(const f of OHREN){if(await c.match(f))continue;const r=await fetch(f);if(!r.ok)throw 0;const l=r.body.getReader(),T=[];for(;;){const{done,value}=await l.read();if(done)break;T.push(value);n+=value.length;p(Math.min(1,n/OGR))}await c.put(f,new Response(new Blob(T)))}navigator.storage?.persist?.().catch(()=>{})}catch{throw{netz:1}}}
-function diktieren(zeig,fertig){ // zeig(text) laufend; fertig(text|null, fehler) einmal am Ende. Muss direkt im Tippen aufgerufen werden.
-  stopp();let ctx,strom,kn,aus=false,zu=false,txt='',uhr;const AC=self.AudioContext||self.webkitAudioContext;
-  const still=()=>{strom?.getTracks().forEach(t=>t.stop());strom=null;ctx?.close().catch(()=>{});ctx=null};
-  const schluss=(t,f)=>{if(zu)return;zu=true;clearTimeout(uhr);still();if(diktat===ich)diktat=null;if(f){ohr?.terminate();ohr=null}fertig(t,f);wart()};
-  let wart;const vorbei=new Promise(r=>wart=r);
-  const ich={vorbei,ende(){if(aus||zu)return vorbei;aus=true;if(!kn){schluss(txt);return vorbei}let ab=false;const n=()=>{if(!ab){ab=true;still();ohr?.postMessage(null)}};ich.letzt=n;kn.port.postMessage(0);setTimeout(n,600);uhr=setTimeout(()=>schluss(txt,txt?null:{lang:1}),60000);return vorbei},weg(){aus=true;zu=true;clearTimeout(uhr);still();diktat=null;wart()}};
-  diktat=ich;
-  (async()=>{try{
-    if(!AC||!navigator.mediaDevices?.getUserMedia||!self.AudioWorkletNode)throw{alt:1};
-    ctx=new AC;ctx.resume();const s=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,autoGainControl:true,noiseSuppression:true,echoCancellation:false}});if(zu||aus){s.getTracks().forEach(t=>t.stop());return schluss(txt)}
-    strom=s;s.getTracks()[0].onended=()=>ich.ende();await ctx.audioWorklet.addModule('mikro.js');if(ctx.state!=='running')await ctx.resume();if(zu||aus)return still(),schluss(txt);
-    ohr=ohr||new Worker('hoeren.js');ohr.onmessage=({data:d})=>{if(zu)return;if('text'in d)zeig(txt=d.text);else if('ende'in d)schluss(d.ende);else if(d.fehler)schluss(txt,{lesen:d.fehler})};ohr.onerror=e=>schluss(txt,{lesen:e.message||1});
-    ohr.postMessage({rate:ctx.sampleRate});kn=new AudioWorkletNode(ctx,'mikro',{numberOfOutputs:1});
-    kn.port.onmessage=({data:d})=>{if(zu)return;if(d===null)ich.letzt?.();else if(ctx){ohr?.postMessage(d);let m=0;for(const v of d)m+=v*v;zeig(null,Math.min(1,Math.sqrt(m/d.length)*8))}};
-    ctx.createMediaStreamSource(s).connect(kn);kn.connect(ctx.destination);ctx.onstatechange=()=>{if(ctx&&ctx.state!=='running')ich.ende()};zeig('')
-  }catch(e){schluss(txt,e)}})();
-  return ich}
-function listForm(eid='',sprich=false){
+function listForm(eid=''){
   const pr=new Map;
   sheet('liste',[eid],`<h2>${eid?'Artikel hinzufügen':'Neue Einkaufsliste'}</h2><div class="ein">${eid?'':`<label style="font-size:14px;font-weight:600">Name<input class="fi" id="ln" maxlength="80" placeholder="${esc(heute())}" autocomplete="off" style="margin:4px 0 12px;font-weight:400"></label>`}
   <label for="lt" style="font-size:14px;font-weight:600">Was brauchst du?</label><textarea class="fi" id="lt" maxlength="8000" style="margin-top:4px" placeholder="2 Liter Milch, Brot, 500 g Hackfleisch und Bananen"></textarea>
-  <div id="lh" class="hoer" role="status" hidden></div>
+  <p class="tip">Zum Diktieren tippst du ins Feld und dann auf das Mikrofon deiner Tastatur.</p>
   <div class="wart" id="lw" hidden><p id="lwt"></p><div class="prog"><i id="lwp" style="width:0"></i></div></div>
-  <div class="act" id="lk"><button class="btn" type="button" id="ld">${MIK}Diktieren</button><label class="btn file" for="lc">${FOTO}Fotografieren<input type="file" id="lc" accept="image/*" capture="environment"></label><label class="btn file" for="lp">Aus Fotos wählen<input type="file" id="lp" accept="image/*" multiple></label></div>
+  <div class="act" id="lk"><label class="btn file" for="lc">${FOTO}Fotografieren<input type="file" id="lc" accept="image/*" capture="environment"></label><label class="btn file" for="lp">Aus Fotos wählen<input type="file" id="lp" accept="image/*" multiple></label></div>
   <div class="vor" id="lv" aria-live="polite"></div></div>
   <div class="act"><button class="btn" type="button" id="fx">Abbrechen</button><button class="btn pri" id="lgo"></button></div>`,()=>{
-    if(diktat){beenden().then(()=>{if(lesen().length&&$('dlg').open)$('lgo').click()});return false}
     const L=lesen();if(!L.length){toast('Schreib, diktiere oder fotografiere zuerst etwas');$('lt').focus();return false}
     if(eid)return void eintragen(eid,L);
     const id=uid(),t=new Date;eintragen(id,L,[['events/'+id,'set',{typ:'liste',type:'Einkaufsliste',name:$('ln').value.trim()||heute(),date:`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`,adults:1,kids:0,days:1,note:'',at:Date.now()}]]);open(id,'buy');scrollTo(0,0)});
@@ -395,20 +372,7 @@ function listForm(eid='',sprich=false){
   const mal=()=>{const L=lesen().map(a=>{const b=known(a.name);return{...a,cat:(b&&catOf(b))||a.cat||guess(a.name)}});
     $('lv').innerHTML=byCat(L).map(([c,l])=>`<h3 style="--k:${FARBE[c]}">${esc(CATS[c])}</h3>`+l.map(a=>`<p>${a.qty!=null||a.unit?`<b>${esc(am(a.qty??1,a.unit||'Stück'))}</b> `:''}${esc(a.name)}${a.size?` <span class="st">${esc(a.size)}</span>`:''}</p>`).join('')).join('');
     $('lgo').textContent=L.length?(eid?L.length+' Artikel hinzufügen':'Liste mit '+L.length+' Artikeln erstellen').replace('1 Artikeln','1 Artikel'):eid?'Hinzufügen':'Liste erstellen'};mal();feld.oninput=mal;
-  /* Diktat: einmal tippen startet, noch einmal tippen beendet */
-  const da0=()=>feld.isConnected&&$('dlg').open,sagt=(h,b)=>{$('lh').hidden=!h;$('lh').innerHTML=h?`<p>${h}</p>${b||''}`:''},knopf=(an,t)=>{const b=$('ld');b.setAttribute('aria-pressed',an);b.innerHTML=MIK+t;b.style.removeProperty('--laut')};
-  const NOT=' Du kannst auch das Mikrofon auf deiner Tastatur nehmen.';
-  const start=()=>{const alt=feld.value.trim(),eigen=[...new Set([...D.items.values()].map(i=>i.name))],setz=t=>{const n=sortieren.diktat(t,eigen).trim();feld.value=alt+(alt&&n?/[,;]$/.test(alt)?' ':'\n':'')+n;feld.scrollTop=feld.scrollHeight;mal()};
-    feld.readOnly=true;knopf(true,'Fertig');sagt('Einen Moment …');
-    diktieren((t,l)=>{if(!da0())return;if(l!=null)return $('ld').style.setProperty('--laut',l.toFixed(2));if(t)setz(t);if($('ld').getAttribute('aria-pressed')==='true'&&!$('ld').disabled)sagt('Ich höre zu. Sprich zum Beispiel: „Zwei Liter Milch, Butter und sechs Eier.“ Zum Beenden noch einmal tippen.')},(t,f)=>{if(!da0())return;feld.readOnly=false;$('ld').disabled=false;knopf(false,'Diktieren');if(t)setz(t);
-      if(f)sagt(f.name==='NotAllowedError'||f.name==='SecurityError'?'Das Mikrofon ist für diese App gesperrt. Erlaube es, wenn das Gerät fragt, oder in den Einstellungen des Geräts.'+NOT:f.name==='NotFoundError'?'Es wurde kein Mikrofon gefunden.':f.alt?'Dieses Gerät kann hier nicht direkt diktieren.'+NOT:'Das Diktieren hat nicht geklappt. Versuch es noch einmal.'+NOT);
-      else sagt(t?'Schau kurz drüber. Falsch Gehörtes kannst du oben verbessern.':'Ich habe nichts verstanden. Tippe noch einmal auf „Diktieren“ und sprich näher am Gerät.')})};
-  const beenden=()=>{if(!diktat)return Promise.resolve();$('ld').disabled=true;knopf(false,'Wird fertig …');sagt('Der Rest wird noch geschrieben …');return diktat.ende()};
-  const frag=()=>{sagt('Damit das Diktieren ohne Internet klappt, lädt die App einmalig 71 MB, am besten im WLAN. Deine Stimme bleibt auf dem Gerät.','<button class="btn pri" type="button" id="lohr">Jetzt laden</button>');
-    $('lohr').onclick=async()=>{sagt('Spracherkennung wird geladen …','<div class="prog"><i id="lop" style="width:0"></i></div>');$('ld').disabled=true;try{await ohrLaden(p=>{if($('lop'))$('lop').style.width=p*100+'%'});ohrOk=true;if(da0())sagt('Fertig. Tippe jetzt auf „Diktieren“ und sprich.')}catch{if(da0())sagt('Das Laden hat nicht geklappt. Prüfe die Internetverbindung und versuch es noch einmal.'+NOT)}if(da0())$('ld').disabled=false}};
-  $('ld').onclick=()=>{if(diktat)beenden();else if(ohrOk)start();else ohrDa().then(d=>{ohrOk=d;if(!da0())return;d?start():frag()},frag)};
-  if(sprich){feld.blur();$('ld').click()}
-  const foto=async x=>{const F=[...x.target.files];x.target.value='';if(!F.length)return;await beenden();ohr?.terminate();ohr=null;sagt('');const da=()=>feld.isConnected&&$('dlg').open;$('lk').hidden=true;$('lw').hidden=false;$('lgo').disabled=true;$('lwt').textContent='Texterkennung wird vorbereitet …';$('lwp').style.width=0;let n=0;
+  const foto=async x=>{const F=[...x.target.files];x.target.value='';if(!F.length)return;const da=()=>feld.isConnected&&$('dlg').open;$('lk').hidden=true;$('lw').hidden=false;$('lgo').disabled=true;$('lwt').textContent='Texterkennung wird vorbereitet …';$('lwp').style.width=0;let n=0;
     try{try{await teile()}catch{throw{netz:1}}
       for(let i=0;i<F.length;i++){if(!da())return stopp();$('lwt').textContent=F.length>1?`Foto ${i+1} von ${F.length} wird gelesen …`:'Das Foto wird gelesen …';
         const z=await lies(F[i],p=>{if($('lwp'))$('lwp').style.width=(i+p)/F.length*100+'%'});if(!da())return;
@@ -464,7 +428,7 @@ document.addEventListener('click',x=>{
 });
 $('edEv').onclick=()=>{edit=!edit;render()};
 $('back').onclick=()=>open('');
-$('newLi').onclick=()=>listForm();$('newMik').innerHTML=$('qMik').innerHTML=MIK;$('newMik').onclick=()=>listForm('',true);$('qMik').onclick=()=>listForm(shown,true);$('viele').onclick=()=>listForm(shown);
+$('newLi').onclick=()=>listForm();$('viele').onclick=()=>listForm(shown);
 $('newEv').onclick=()=>eventForm('');
 $('editEv').onclick=()=>eventForm(shown);
 $('hide').onclick=()=>{hide=!hide;try{localStorage.setItem('fest-hide',hide?'1':'0')}catch{}render()};
@@ -501,8 +465,7 @@ $('qa').oninput=sug;
 let form=null;const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('');
 const sheet=(kind,args,h,go)=>{form={kind,args,go};$('df').innerHTML=h;$('dlg').showModal();$('dlg').scrollTop=0};
 $('df').onsubmit=x=>{x.preventDefault();if(form.go()!==false)$('dlg').close()};
-$('dlg').onclose=()=>{if(!$('dlg').open){form=null;stopp();diktat?.weg();ohr?.terminate();ohr=null}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)diktat?.ende()});
+$('dlg').onclose=()=>{if(!$('dlg').open){form=null;stopp();}};
 $('dlg').onclick=x=>{if(x.target===$('dlg')||x.target.id==='fx')$('dlg').close()};
 function itemForm(id){
   const i=D.items.get(id),e=ev();if(!i)return;const n=need(i,e),pr=i.price?nf(i.price):'';
@@ -556,7 +519,7 @@ function eventForm(id,from){
 }
 
 /* Start */
-const VERSION=5;$('ver').textContent='Version '+VERSION;
+const VERSION=6;$('ver').textContent='Version '+VERSION;
 (async()=>{
   D=Object.fromEntries(COL.map(c=>[c,new Map]));
   try{const o=await speicher.lesen();for(const k in o){const [c,i]=k.split('/');D[c]?.set(i,o[k])}}
